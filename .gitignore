@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env.local
+
+# Local tooling config: holds absolute paths to this machine's toolchain.
+.claude/
+
+# Vercel CLI link, ties the folder to one project and account.
+.vercel/

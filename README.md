@@ -1,0 +1,198 @@
+# Holder audit
+
+Paste a Solana mint address. Get the real top holders with pools and burn
+addresses stripped out, each one labelled against rules you control, and wallets
+that funded each other grouped into clusters.
+
+## Running it
+
+```bash
+npm install
+cp .env.example .env.local        # then paste your key from helius.dev
+npm run dev                       # http://localhost:5000
+```
+
+Production build:
+
+```bash
+npm run build && npm start
+```
+
+### On Replit
+
+Create a Node.js Repl, upload the project, add `HELIUS_API_KEY` under Secrets
+rather than in a file, then run `npm install` in the Shell and press Run.
+
+### On Vercel
+
+Set `HELIUS_API_KEY` under Settings, Environment Variables. The route already
+declares `maxDuration = 300`, which Pro honours and Hobby caps at 60 seconds.
+
+**Hobby does not fit.** Measured against a production build on a token with
+20,000 holders, with the cache cold, which is what every serverless invocation
+sees:
+
+| Holders scanned | Cold scan | API calls |
+| --- | --- | --- |
+| 50 | 65s | 261 |
+| 30 | 60s | 189 |
+
+Both are at or over the 60-second ceiling. Smaller tokens finish sooner, since
+paging the holder list is a fixed cost proportional to holder count rather than
+to how many you scan, but a popular token will be cut off mid-scan.
+
+Two things make this worse on serverless than it looks locally:
+
+**The wallet cache does not survive.** `lib/store.js` holds it on `globalThis`,
+which lives as long as one instance. Between invocations it is gone, so every
+scan pays the full cold price above and never gets faster. Locally, a warm scan
+of the same token takes 25 to 45 seconds. Pointing `lib/store.js` at Vercel KV,
+Upstash or Postgres is the fix, and by design nothing else in the codebase
+changes.
+
+**The endpoint is unauthenticated.** `/api/scan` spends your Helius credits and
+has no rate limit. That is fine on localhost and not fine on a public URL.
+
+So: Vercel Pro works as-is, Hobby needs the holder count turned well down and
+still only suits smaller tokens, and a host without a hard function timeout
+(Railway, Render, Fly, a VPS) both removes the ceiling and keeps the cache warm
+between scans, which is where the tool gets its value over time.
+
+## What it actually does
+
+**Exclusions are computed, not hardcoded.** Rather than maintaining a list of
+Raydium, Meteora and pump.fun addresses that goes stale weekly, the adapter
+checks whether each holder account is owned by a program instead of the System
+Program. Pools, bonding curves, vaults, staking contracts and most bridges all
+fail that test automatically. One batched RPC call covers the whole top 150, and
+the same call returns the SOL balance used for exchange detection.
+
+**Entry time comes from the token account, not the wallet.** A holder's
+associated token account exists for one mint only, so its oldest signature is
+their entry transaction. One call per holder, instead of walking a whale's entire
+history looking for the buy.
+
+**Clustering prunes hubs by degree.** Any address funding more than eight of your
+holders is treated as infrastructure and dropped from the graph. Without this,
+every wallet on Solana is two hops from a CEX hot wallet and union-find collapses
+all 50 holders into one cluster that looks authoritative and means nothing.
+
+**Dormancy uses cached timestamps.** Enrichment keeps up to 300 recent signature
+timestamps per wallet, so the question "when was this wallet last active *before*
+it bought this token" is answerable. Storing only first and last activity cannot
+answer it, which is why most tools skip dormancy or get it wrong. The gap is
+bucketed into two exclusive tiers, both sliders in the parameters panel.
+
+**Mint date comes from an index, not the chain.** Walking `getSignaturesForAddress`
+back to a mint's first transaction does not work on anything that trades: every
+Token-2022 `transferChecked` and every swap puts the mint in the account keys, so
+an active memecoin has hundreds of thousands of signatures. Paging back half a
+million of them on the token this was built against still did not reach the
+start. Creation time is read from Jupiter, falling back to the earliest DexScreener
+pair — note *earliest*, not deepest, since a migrated token's biggest pool was
+created at migration. The panel says which source answered.
+
+## Labels
+
+| Label | What it means |
+| --- | --- |
+| `team` | Deployed the token, or was funded directly by the deployer |
+| `bundle` | Entered in the same slot window as several others, optionally sharing a funder |
+| `sniper` | In within the first N slots of deploy, with no deployer link |
+| `insider_linked` | Funding chain reaches the deployer within N hops |
+| `fresh` | Wallet created just before it bought, barely used |
+| `dormant_7d` | Silent for 7 to 10 days, then woke up for this token |
+| `dormant_10d` | Silent for 10 days or more. Exclusive with `dormant_7d` |
+| `exchange` | Enormous transaction count plus a large native balance. Suppresses the size tier |
+| `shrimp` | Wallet worth less than the fish floor |
+| `fish` | Between the fish and dolphin floors |
+| `dolphin` | Between the dolphin and whale floors |
+| `whale` | At or above the whale floor, in any mix of tokens or stables |
+| `ultra_whale` | Past the ultra floor, or several positions each over the stacked size |
+| `normal` | Nothing fired, and the wallet could not be priced |
+
+A wallet can hold several at once. The table shows all of them; the primary label
+is only for grouping and filtering.
+
+The size tiers are descriptive, not suspicion, and the bands are contiguous, so
+every holder whose portfolio could be priced lands in exactly one of them. Only
+`whale` and `ultra_whale` are whales — the three bands below exist to tell
+ordinary holders apart by scale. Defaults:
+
+```
+shrimp       < $20k
+fish         $20k  – $50k
+dolphin      $50k  – $100k
+whale        $100k – $1M
+ultra_whale  >= $1M, or 2+ positions over $100k each
+```
+
+That means `normal` is now rare: it only appears when pricing failed. To ask
+"did anything notable fire", use `isUnremarkable` in `lib/classify.js` rather
+than testing for the `normal` label.
+
+**Exchanges never get a size tier.** A hot wallet's float is customer money, so
+counting it as an ultra whale overstates concentration. When `exchange` fires the
+size tier is skipped, and the holder table sorts it into its own group.
+
+The activity half of that test accepts a saturated count. Enrichment stops
+walking at `MAX_SIG_PAGES * SIG_PAGE` signatures, so `txCount` tops out at 3,000
+and any threshold above that is unreachable — the label sat dead for a while, and
+a MEXC hot wallet holding 32,783 SOL came back tagged as the token's only ultra
+whale. Keep `exchangeMinTx` at or below the enrichment ceiling.
+
+Both signals are needed. Distinct-holding count alone does not separate them: the
+MEXC wallet held 1,000 priced positions, but two ordinary whales on the same
+token held 518 and 490. The native balance is what actually splits them — 32,783
+SOL against a third-place holder with 32.
+
+**Size is the wallet, not the token.** Share of one token says nothing
+about who is holding it — 3% of a $40k launch is $1,200. One `searchAssets` call
+per holder prices every fungible position plus native SOL, so the tiers reflect
+what the wallet is actually worth. It costs one extra call per uncached holder
+and is stored in the wallet cache alongside enrichment.
+
+## Parameters
+
+Every threshold is a slider in the Parameters panel, persisted to localStorage
+and clamped server-side so the UI cannot send something absurd. The values are
+returned with each scan so a saved result always says what rules produced it.
+
+Calibrate before you trust it. Pick ten tokens that turned out to be insider rugs
+and ten that were clean, run all twenty, and adjust until the labels agree with
+what you already know. Untuned heuristics produce confident, specific, wrong
+numbers, which is worse than no tool at all.
+
+## Layout
+
+```
+app/page.js              form, streaming client, result layout
+app/api/scan/route.js    NDJSON streaming endpoint
+components/              Parameters, Overview, Holders
+lib/helius.js            API client, throttling, retries
+lib/solana.js            chain adapter, exclusions, enrichment, dormancy
+lib/classify.js          labels, thresholds, parameter spec
+lib/cluster.js           union-find, hub pruning, deployer ancestry
+lib/scan.js              orchestration and serialisation
+lib/store.js             in-memory wallet cache
+lib/dexscreener.js       price and liquidity context
+```
+
+## Cost and scale
+
+A 50-holder scan on a token with roughly 8,000 holders costs about 160 to 260 API
+calls and takes 45 to 120 seconds. Portfolio pricing adds one call per uncached
+holder, which is where the extra 50 went. On the Helius free tier that is a few hundred
+scans a month, assuming the wallet cache is working.
+
+The cache is the piece worth keeping. After a few hundred scans it is how you
+recognise a serial bundler the instant they show up in a new launch. It currently
+lives in memory and resets on restart. Swapping `lib/store.js` for Postgres is
+the one upgrade that changes nothing else in the codebase.
+
+## Adding other chains
+
+`lib/solana.js` is the only chain-specific file. An EVM adapter exposing the same
+`getToken`, `getHolders` and `enrich` methods drops in behind the rest unchanged.
+The classifier and clusterer make no Solana assumptions beyond slot numbers,
+which map to block numbers.
