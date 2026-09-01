@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULTS, normaliseParams } from "@/lib/classify";
 import Parameters from "@/components/Parameters";
 import { Verdict, SupplyBar, TokenFacts } from "@/components/Overview";
-import { Clusters, HolderTable, NormalSample } from "@/components/Holders";
+import { HolderTable, NormalSample } from "@/components/Holders";
 
 const STORAGE_KEY = "holder-audit-params";
 
@@ -106,8 +106,8 @@ export default function Home() {
         <h1>Holder audit</h1>
         <p>
           Paste a Solana mint address. Pools, burn addresses and program vaults are
-          removed, the real top holders are labelled against your own rules, and
-          wallets that funded each other are grouped into clusters.
+          removed, and the real top holders are sized and labelled against rules
+          you control.
         </p>
 
         <form className="scanbar" onSubmit={scan}>
@@ -168,22 +168,10 @@ export default function Home() {
           <TokenFacts data={data} />
 
           <section className="section">
-            <h2>Clusters</h2>
-            <p className="lede">
-              Wallets linked by shared funding, simultaneous entry or matching
-              position size. Addresses that funded more than eight holders are
-              treated as exchanges and left out of the graph, otherwise everything
-              collapses into one meaningless group.
-            </p>
-            <Clusters clusters={data.clusters} hubsPruned={data.stats.hubsPruned} />
-          </section>
-
-          <section className="section">
             <h2>Holders</h2>
             <p className="lede">
               Ranked 1 to 50 by share of circulating supply. Click a label to
               filter to one tier, which then sorts by share within that tier.
-              Coloured left edges mark wallets in the same cluster.
             </p>
             <HolderTable holders={data.holders} />
           </section>

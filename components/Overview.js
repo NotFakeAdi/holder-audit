@@ -17,7 +17,6 @@ const SEGMENTS = [
 
 export function Verdict({ data }) {
   const f = data.stats.flaggedPct;
-  const nClusters = data.clusters.length;
 
   let tone = "ok";
   let line;
@@ -34,18 +33,7 @@ export function Verdict({ data }) {
     line = <>No wallets in the top {data.holders.length} matched your flags.</>;
   }
 
-  return (
-    <p className={`verdict ${tone}`}>
-      {line}
-      {nClusters > 0 && (
-        <>
-          {" "}
-          {nClusters} {nClusters === 1 ? "cluster" : "clusters"} of linked wallets found,
-          holding {data.clusters.reduce((s, c) => s + c.pct, 0).toFixed(1)}% between them.
-        </>
-      )}
-    </p>
-  );
+  return <p className={`verdict ${tone}`}>{line}</p>;
 }
 
 export function SupplyBar({ data }) {

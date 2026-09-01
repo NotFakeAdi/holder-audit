@@ -1,8 +1,12 @@
 # Holder audit
 
 Paste a Solana mint address. Get the real top holders with pools and burn
-addresses stripped out, each one labelled against rules you control, and wallets
-that funded each other grouped into clusters.
+addresses stripped out, each one sized and labelled against rules you control.
+
+> Clustering is temporarily out of the UI pending a rework. `lib/cluster.js` is
+> kept intact: re-import `cluster` in `lib/scan.js` and restore the section in
+> `app/page.js` to bring it back. `deployerHops` in that same file is still live
+> and drives the `team` and `insider_linked` labels.
 
 ## Running it
 
