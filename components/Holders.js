@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const spine = (n) => `c${((n - 1) % 6) + 1}`;
 
 const money = (usd) => {
   const n = Number(usd) || 0;
@@ -24,63 +23,6 @@ function Addr({ owner, className = "addr" }) {
     >
       {short(owner)}
     </a>
-  );
-}
-
-// Base58, the Solana alphabet: no 0, O, I or l. Evidence strings embed full
-// addresses, so anything matching this is one and becomes a link.
-const ADDR_RE = /[1-9A-HJ-NP-Za-km-z]{32,44}/g;
-
-// Renders a sentence like "both funded by <address>" with the address linked
-// and shortened, and the rest left as plain text.
-function Why({ text }) {
-  const parts = [];
-  let last = 0;
-  for (const m of text.matchAll(ADDR_RE)) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    parts.push(<Addr key={m.index} owner={m[0]} />);
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return <>{parts}</>;
-}
-
-export function Clusters({ clusters, hubsPruned }) {
-  if (!clusters.length) {
-    return (
-      <p className="empty">
-        No linked groups. Every holder was funded from a different place and none
-        entered together, which is what an organic holder base looks like.
-        {hubsPruned > 0 && ` ${hubsPruned} exchange-like hub ${hubsPruned === 1 ? "address was" : "addresses were"} excluded from the graph.`}
-      </p>
-    );
-  }
-
-  return (
-    <div className="clusters">
-      {clusters.map((c) => (
-        <div className={`cl b${((c.id - 1) % 6) + 1}`} key={c.id}>
-          <div className="cl-head">
-            <span className="n">
-              Cluster {c.id} · {c.size} wallets
-            </span>
-            <span className="p">{c.pct.toFixed(2)}%</span>
-          </div>
-          <ul>
-            {c.why.map((w) => (
-              <li key={w}>
-                <Why text={w} />
-              </li>
-            ))}
-          </ul>
-          <div className="members">
-            {c.members.map((m) => (
-              <Addr key={m} owner={m} className="chip" />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -198,7 +140,7 @@ export function HolderTable({ holders }) {
           <tbody>
             {rows.map((h) => (
               <tr key={h.owner}>
-                <td className={`spine ${h.cluster ? spine(h.cluster) : ""}`}>{h.rank}</td>
+                <td className="spine">{h.rank}</td>
                 <td>
                   <Addr owner={h.owner} />
                 </td>

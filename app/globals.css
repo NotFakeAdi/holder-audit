@@ -12,12 +12,6 @@
   --clean: #5e8f73;
   --cool: #5b7ba8;
 
-  --s1: #7b6ba8;
-  --s2: #4f8a8b;
-  --s3: #a8714f;
-  --s4: #6b8f4f;
-  --s5: #a05a7a;
-  --s6: #8a7d4a;
 
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
@@ -410,91 +404,6 @@ select {
   max-width: 66ch;
 }
 
-/* ---------- clusters ---------- */
-
-.clusters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
-}
-
-.cl {
-  border: 1px solid var(--rule);
-  border-left-width: 3px;
-  border-radius: 5px;
-  background: var(--panel);
-  padding: 14px 16px;
-}
-
-.cl-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.cl-head .n {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.cl-head .p {
-  font-family: var(--mono);
-  font-size: 14px;
-}
-
-.cl ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--faint);
-  font-size: 12.5px;
-}
-
-.cl li {
-  padding: 2px 0;
-}
-
-/* Evidence lines are deliberately faint, which would leave an address inside
-   one looking like the prose around it. These are the only way to reach a
-   funder that is not itself a cluster member, so they have to read as links. */
-.cl li .addr {
-  font-family: var(--mono);
-  color: var(--dim);
-  border-bottom-color: var(--cool);
-}
-
-.cl li .addr:hover {
-  color: var(--text);
-}
-
-.cl .members {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 11px;
-}
-
-/* Cluster members: each one a discrete, clickable target rather than a run-on
-   string of characters. */
-.chip {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--dim);
-  background: var(--raise);
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  padding: 3px 8px;
-  text-decoration: none;
-  transition: color 0.12s, border-color 0.12s;
-}
-
-.chip:hover {
-  color: var(--text);
-  border-color: var(--cool);
-}
-
 /* ---------- table ---------- */
 
 .tablewrap {
@@ -534,28 +443,12 @@ tbody tr:hover td {
   background: var(--panel);
 }
 
-/* Cluster spine: rows in the same cluster share a coloured left edge, so a
-   cluster reads as one connected run instead of an id you match by eye. */
+/* Rank cell. */
 td.spine {
-  border-left: 3px solid transparent;
   padding-left: 14px;
   width: 38px;
   color: var(--faint);
 }
-
-.c1 { border-left-color: var(--s1); }
-.c2 { border-left-color: var(--s2); }
-.c3 { border-left-color: var(--s3); }
-.c4 { border-left-color: var(--s4); }
-.c5 { border-left-color: var(--s5); }
-.c6 { border-left-color: var(--s6); }
-
-.b1 { border-left-color: var(--s1); }
-.b2 { border-left-color: var(--s2); }
-.b3 { border-left-color: var(--s3); }
-.b4 { border-left-color: var(--s4); }
-.b5 { border-left-color: var(--s5); }
-.b6 { border-left-color: var(--s6); }
 
 .addr {
   text-decoration: none;

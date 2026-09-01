@@ -2,7 +2,7 @@ import "./globals.css";
 
 export const metadata = {
   title: "Holder audit",
-  description: "Solana top-holder classification and wallet clustering",
+  description: "Solana top-holder classification and wallet sizing",
 };
 
 export default function RootLayout({ children }) {
