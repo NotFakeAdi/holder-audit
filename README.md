@@ -3,10 +3,10 @@
 Paste a Solana mint address. Get the real top holders with pools and burn
 addresses stripped out, each one sized and labelled against rules you control.
 
-> Clustering is temporarily out of the UI pending a rework. `lib/cluster.js` is
-> kept intact: re-import `cluster` in `lib/scan.js` and restore the section in
-> `app/page.js` to bring it back. `deployerHops` in that same file is still live
-> and drives the `team` and `insider_linked` labels.
+> Wallet clustering has been removed. `lib/cluster.js` is gone; the funding-graph
+> trace it shared a file with now lives in `lib/funding.js` and still drives the
+> `team` and `insider_linked` labels. Recover the clustering implementation from
+> git history if it comes back.
 
 ## Running it
 
@@ -75,11 +75,6 @@ the same call returns the SOL balance used for exchange detection.
 associated token account exists for one mint only, so its oldest signature is
 their entry transaction. One call per holder, instead of walking a whale's entire
 history looking for the buy.
-
-**Clustering prunes hubs by degree.** Any address funding more than eight of your
-holders is treated as infrastructure and dropped from the graph. Without this,
-every wallet on Solana is two hops from a CEX hot wallet and union-find collapses
-all 50 holders into one cluster that looks authoritative and means nothing.
 
 **Dormancy uses cached timestamps.** Enrichment keeps up to 300 recent signature
 timestamps per wallet, so the question "when was this wallet last active *before*
@@ -176,7 +171,7 @@ components/              Parameters, Overview, Holders
 lib/helius.js            API client, throttling, retries
 lib/solana.js            chain adapter, exclusions, enrichment, dormancy
 lib/classify.js          labels, thresholds, parameter spec
-lib/cluster.js           union-find, hub pruning, deployer ancestry
+lib/funding.js           deployer ancestry over the funding graph
 lib/scan.js              orchestration and serialisation
 lib/store.js             in-memory wallet cache
 lib/dexscreener.js       price and liquidity context
@@ -198,5 +193,5 @@ the one upgrade that changes nothing else in the codebase.
 
 `lib/solana.js` is the only chain-specific file. An EVM adapter exposing the same
 `getToken`, `getHolders` and `enrich` methods drops in behind the rest unchanged.
-The classifier and clusterer make no Solana assumptions beyond slot numbers,
-which map to block numbers.
+The classifier makes no Solana assumptions beyond slot numbers, which map to
+block numbers.
