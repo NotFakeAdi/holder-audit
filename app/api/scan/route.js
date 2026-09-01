@@ -29,8 +29,14 @@ export async function POST(req) {
     );
   }
   if (!process.env.HELIUS_API_KEY) {
+    // Deployed, ".env.local" is not the answer and sends people looking in the
+    // wrong place: the file is gitignored and never reaches the host.
     return Response.json(
-      { error: "HELIUS_API_KEY is not set. Add it to .env.local and restart." },
+      {
+        error: process.env.VERCEL
+          ? "HELIUS_API_KEY is not set on this deployment. Add it under Settings, Environment Variables, then redeploy — existing deployments do not pick up new variables."
+          : "HELIUS_API_KEY is not set. Add it to .env.local and restart.",
+      },
       { status: 500 }
     );
   }
