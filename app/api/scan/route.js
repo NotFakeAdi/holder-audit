@@ -6,6 +6,7 @@
 // state, so it behaves the same on one node or twenty.
 
 import { runScan } from "@/lib/scan";
+import { clientIp, rateLimit } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +39,16 @@ export async function POST(req) {
           : "HELIUS_API_KEY is not set. Add it to .env.local and restart.",
       },
       { status: 500 }
+    );
+  }
+
+  // After validation so a malformed request costs the caller nothing, but before
+  // runScan so a rejected caller never spends a Helius call.
+  const retryAfter = rateLimit(clientIp(req));
+  if (retryAfter !== null) {
+    return Response.json(
+      { error: `Too many scans from this address. Try again in ${Math.ceil(retryAfter / 60)} minutes.` },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
     );
   }
 
