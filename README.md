@@ -29,19 +29,31 @@ rather than in a file, then run `npm install` in the Shell and press Run.
 
 ### On Vercel
 
-Set `HELIUS_API_KEY` under Settings, Environment Variables. The route already
-declares `maxDuration = 300`, which Pro honours and Hobby caps at 60 seconds.
+Set `HELIUS_API_KEY` under Settings, Environment Variables, and `GMGN_API_KEY`
+alongside it if you want the trader records. **Existing deployments do not pick
+up new variables** — redeploy after adding either, or the app reports the key as
+missing while the variable sits in the dashboard looking set. The route declares
+`maxDuration = 300`, which Pro honours and Hobby caps at 60 seconds.
 
-**Hobby does not fit.** Measured against a production build on a token with
-20,000 holders, with the cache cold, which is what every serverless invocation
-sees:
+**Serverless barely fits any more, and Hobby does not fit at all.** Measured
+against a production build with the cache cold, which is what every serverless
+invocation sees:
 
-| Holders scanned | Cold scan | API calls |
-| --- | --- | --- |
-| 50 | 65s | 261 |
-| 30 | 60s | 189 |
+| Holders scanned | Cold scan | Helius calls | Notes |
+| --- | --- | --- | --- |
+| 50 | 65s | 261 | before entry pricing |
+| 50 | 95s | 301 | with trade histories |
+| 50 | 150s | 301 | with GMGN trader records |
 
-Both are at or over the 60-second ceiling. Smaller tokens finish sooner, since
+Hobby caps at 60 seconds, so it cannot complete a scan at any holder count worth
+running. Pro honours the route's `maxDuration = 300` and fits, with less headroom
+than it looks: GMGN is deliberately throttled to one request every two seconds,
+so a token with thirty notable holders spends a full minute of that budget
+waiting on trader records alone. The GMGN record cache in `lib/store.js` does not
+survive between invocations either, so a serverless deploy pays that minute on
+every single scan and never gets faster.
+
+Both original figures were already at or over the 60-second ceiling. Smaller tokens finish sooner, since
 paging the holder list is a fixed cost proportional to holder count rather than
 to how many you scan, but a popular token will be cut off mid-scan.
 

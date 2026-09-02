@@ -127,7 +127,10 @@ function holdFor(sec) {
 // Why the trader record is absent. Never a shrug, and never another number
 // wearing its heading.
 const MISSING = {
-  "no key": "No GMGN key set, so there is no cross-token record. Add GMGN_API_KEY to see win rate and profit across everything this wallet trades.",
+  "no key":
+    "No GMGN key on the server running this scan, so there is no cross-token record. " +
+    "Set GMGN_API_KEY in .env.local locally, or under Settings, Environment Variables if this " +
+    "is deployed — and redeploy, since existing deployments do not pick up new variables.",
   "rate-limited": "GMGN rate-limited this scan. The record is cached for six hours once it lands, so a re-scan in a minute should fill this in.",
   unreachable: "GMGN could not be reached for this scan.",
   "no record": "GMGN has no record of this wallet.",
