@@ -104,10 +104,9 @@ created at migration. The panel says which source answered.
 | `dormant_10d` | Silent for 10 days or more. Exclusive with `dormant_7d` |
 | `exchange` | Worth more than the exchange floor across everything it holds. Possibly custodial |
 | `shrimp` | Wallet worth less than the fish floor |
-| `fish` | Between the fish and dolphin floors |
-| `dolphin` | Between the dolphin and whale floors |
-| `whale` | At or above the whale floor, in any mix of tokens or stables |
-| `ultra_whale` | Past the ultra floor, or several positions each over the stacked size |
+| `fish` | Between the fish and rich holder floors |
+| `rich` | Between the rich holder floor and the whale floor. Shown as "Rich holders" |
+| `whale` | At or above the whale floor, in any mix of tokens or stables. Shown as "Whale holders" |
 | `normal` | Nothing fired, and the wallet could not be priced |
 
 A wallet can hold several at once. The table shows all of them; the primary label
@@ -115,22 +114,25 @@ is only for grouping and filtering.
 
 The size tiers are descriptive, not suspicion, and the bands are contiguous, so
 every holder whose portfolio could be priced lands in exactly one of them. Only
-`whale` and `ultra_whale` are whales — the three bands below exist to tell
-ordinary holders apart by scale. Defaults:
+`whale` is a whale — the bands below it exist to tell ordinary holders apart by
+scale. Defaults:
 
 ```
-shrimp       < $20k          below the reporting floor
-fish         $20k  – $50k    below the reporting floor
-dolphin      $50k  – $100k
-whale        $100k – $500k
-ultra_whale  >= $500k, or 2+ positions over $250k each
+shrimp   < $20k         below the reporting floor
+fish     $20k  – $50k   below the reporting floor
+rich     $50k  – $100k  shown as "Rich holders"
+whale    >= $100k       shown as "Whale holders"
 ```
+
+There is no tier above whale. An ultra tier at $500k existed briefly, along
+with a stacked-position rule that was its second route in; both were merged
+into whale. `LABEL_NAMES` in `lib/classify.js` maps the short keys the code and
+the CSS use onto the names shown on screen.
 
 **The table is the notable wallets, not the top fifty.** A wallet appears if it
 is worth `minNotableUsd` — $50k by default — or more across everything it holds.
-That leaves three size groups worth reading: $50k–$100k, $100k–$500k, and
-$500k up, which folds what used to be a separate $1M tier into one group.
-Shrimp and fish sit below the floor and no longer appear on their own.
+That leaves two size groups worth reading: $50k–$100k and $100k up. Shrimp and
+fish sit below the floor and no longer appear on their own.
 
 Fresh and dormant wallets stay in at any size, because timing is the one thing
 worth as much as money here: a wallet created days before it bought, or one that
@@ -176,21 +178,20 @@ Portfolio value does not saturate, so that is the whole test now.
 **It is a prompt, not a finding.** Size alone cannot tell a hot wallet from a
 genuine eight-figure holder, and at $5M it will sometimes be wrong. So the size
 tier is still assigned rather than withheld: an exchange-tagged wallet also
-carries `ultra_whale`, and the row says how big it actually is.
+carries `whale`, and the row says how big it actually is.
 
 Concentration is still not overstated by it. `exchange` outranks every size tier
 in `LABELS`, so it stays the primary label, and everything that aggregates —
 the supply bar, the counts, the verdict — reads the wallet as an exchange rather
-than as an ultra whale. Only the tag list on the row gained anything.
+than as a whale. Only the tag list on the row gained anything.
 
 **Entry market cap, and the move since.** An entry timestamp on its own does not
 say much. The same timestamp against the price at that moment does: a wallet
 that sat dormant for three months and woke up at $40k is a different wallet from
 one that woke up at $4M. The holder table fills in the market cap each holder
-entered at and how far the price has moved since, for whales, ultra whales,
-dormant wallets and fresh ones — the four groups where when they arrived changes
-what the position means. Everyone else is left blank on purpose, so the column
-reads as a shortlist rather than as noise.
+entered at and how far the price has moved since, for every wallet it can. The
+market cap a wallet walked in at is the cheapest way to read a holder list top
+to bottom.
 
 The prices come from GeckoTerminal's OHLCV endpoint, which is free, keyless, and
 returns up to 1000 candles per call. `lib/prices.js` picks the finest resolution
