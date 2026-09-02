@@ -157,9 +157,11 @@ its biggest holdings as bars, and every label it earned with the full sentence
 behind each one. The row's own Why column is clamped for scanning; this is the
 readable version.
 
-That means `normal` is now rare: it only appears when pricing failed. To ask
-"did anything notable fire", use `isUnremarkable` in `lib/classify.js` rather
-than testing for the `normal` label.
+That means `normal` is now rare: it only appears when pricing failed, and such a
+wallet is below the reporting floor anyway. To ask "did anything notable fire",
+use `isUnremarkable` in `lib/classify.js` rather than testing for the `normal`
+label — nothing calls it since the random-sample section came out, but it is
+still the right test if you add one back.
 
 **Exchange is a size test and nothing else.** A wallet worth more than
 `exchangeMinUsd` — $5M by default — is tagged `exchange`. Transaction count is
