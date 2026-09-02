@@ -8,6 +8,12 @@ import { HolderTable, NormalSample } from "@/components/Holders";
 
 const STORAGE_KEY = "holder-audit-params";
 
+const resolution = (sec) => {
+  if (sec >= 86400) return `${sec / 86400} day`;
+  if (sec >= 3600) return `${sec / 3600} hour`;
+  return `${sec / 60} minute`;
+};
+
 export default function Home() {
   const [mint, setMint] = useState("");
   const [params, setParams] = useState(DEFAULTS);
@@ -172,6 +178,9 @@ export default function Home() {
             <p className="lede">
               Ranked 1 to 50 by share of circulating supply. Click a label to
               filter to one tier, which then sorts by share within that tier.
+              Entry market cap and the move since are filled in for whales,
+              ultra whales, dormant wallets and fresh ones — the holders where
+              when they arrived changes what their position means.
             </p>
             <HolderTable holders={data.holders} />
           </section>
@@ -230,6 +239,21 @@ export default function Home() {
             {data.stats.apiCalls} API calls in {data.stats.elapsed}s
             {data.stats.cacheHits > 0 && `, ${data.stats.cacheHits} wallets served from cache`}
             . {data.stats.cacheSize.toLocaleString()} wallets known so far.
+            <br />
+            {data.pricing ? (
+              <>
+                Entry prices for {data.pricing.priced} of {data.holders.length}{" "}
+                holders, from GeckoTerminal candles {resolution(data.pricing.resolutionSec)}{" "}
+                wide. A buy inside one of those candles is placed by
+                interpolation, so treat the market cap as the right order of
+                magnitude rather than the exact print.
+              </>
+            ) : (
+              <>
+                No indexed pool for this token, so entry market caps are
+                unavailable.
+              </>
+            )}
             <br />
             Labels reflect the parameters you set, not the chain. Calibrate them
             against tokens whose outcome you already know before trading off them.

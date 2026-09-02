@@ -11,6 +11,41 @@ const money = (usd) => {
   return `$${Math.round(n)}`;
 };
 
+// Entry context is only shown for the holders it says something about. On a
+// shrimp that bought last week it is noise; on a wallet that sat dormant for
+// three months and woke up at $80k it is the whole point. Whales get it because
+// size plus timing is what separates conviction from a lucky exit that has not
+// happened yet.
+const DETAIL_LABELS = new Set([
+  "whale",
+  "ultra_whale",
+  "dormant_7d",
+  "dormant_10d",
+  "fresh",
+]);
+
+const wantsDetail = (h) => h.labels.some((l) => DETAIL_LABELS.has(l));
+
+// Prices here run from six figures to eight decimal places, so a fixed number
+// of decimals is unreadable at one end or the other.
+const price = (n) => (n >= 1 ? `$${n.toFixed(4)}` : `$${Number(n).toPrecision(3)}`);
+
+const stamp = (ts) => {
+  const d = new Date(ts * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
+    d.getUTCHours()
+  )}:${p(d.getUTCMinutes())} UTC`;
+};
+
+// Past 10x a percentage stops being readable: +48,000% is a number nobody
+// parses at a glance, and 481x is.
+function moved(pct) {
+  const mult = 1 + pct / 100;
+  if (mult >= 10) return `${mult >= 100 ? Math.round(mult) : mult.toFixed(1)}x`;
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(pct > -10 && pct < 10 ? 1 : 0)}%`;
+}
+
 // One address, linked to Solscan, with the full string on hover and for copy.
 function Addr({ owner, className = "addr" }) {
   return (
@@ -83,6 +118,45 @@ const tierRank = (l) => {
   return i === -1 ? TIER_ORDER.length : i;
 };
 
+// The two entry columns for one row. Blank rather than a dash on holders the
+// detail is not for, so the eye runs straight down the whales and the wallets
+// that woke up, which is the reason these columns exist.
+function EntryCells({ h }) {
+  if (!wantsDetail(h)) return <><td className="num quiet" /><td className="num quiet" /></>;
+  if (h.entryMcap === null && h.pnlPct === null) {
+    return (
+      <>
+        <td className="num quiet" title="No indexed pool covers this entry">—</td>
+        <td className="num quiet">—</td>
+      </>
+    );
+  }
+
+  const when = h.entryTs ? stamp(h.entryTs) : "unknown";
+  const at = h.entryPriceUsd ? price(h.entryPriceUsd) : "unknown";
+  const up = h.pnlPct !== null && h.pnlPct >= 0;
+
+  return (
+    <>
+      <td className="num" title={`Entered ${when} at ${at}`}>
+        {h.entryMcap === null ? "—" : money(h.entryMcap)}
+      </td>
+      <td
+        className={`num ${h.pnlPct === null ? "quiet" : up ? "up" : "down"}`}
+        title={
+          h.entryValueUsd !== null && h.positionUsd !== null
+            ? `This balance was worth ${money(h.entryValueUsd)} at entry, ${money(
+                h.positionUsd
+              )} now. Price change only — it assumes they have not added or sold since.`
+            : undefined
+        }
+      >
+        {h.pnlPct === null ? "—" : moved(h.pnlPct)}
+      </td>
+    </>
+  );
+}
+
 export function HolderTable({ holders }) {
   const [filter, setFilter] = useState(null);
 
@@ -131,6 +205,8 @@ export function HolderTable({ holders }) {
               <th>Wallet</th>
               <th className="num">Share</th>
               <th className="num">Wallet value</th>
+              <th className="num">Entry MC</th>
+              <th className="num">Since entry</th>
               <th>Labels</th>
               <th className="num">Txs</th>
               <th className="num">SOL</th>
@@ -155,6 +231,7 @@ export function HolderTable({ holders }) {
                 >
                   {h.usdKnown ? money(h.usdTotal) : "—"}
                 </td>
+                <EntryCells h={h} />
                 <td>
                   <div className="tags">
                     {h.labels.map((l) => (
