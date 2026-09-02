@@ -418,9 +418,13 @@ select {
   margin: 0 0 4px;
 }
 
-.section .lede {
+/* Standalone, not scoped to .section. It was only ever defined in there, so
+   the same class used on the landing page rendered as plain body text at full
+   brightness and shouted over the thing it was annotating. */
+.lede {
   color: var(--dim);
   font-size: 13.5px;
+  line-height: 1.6;
   margin: 0 0 18px;
   max-width: 66ch;
 }
@@ -798,3 +802,108 @@ tbody tr.colhead:hover td {
   background: none;
 }
 
+
+/* ---------- landing ---------- */
+
+/* Before a scan the page is one form, so it gets the middle of the screen and
+   a centre line. After one it is a dense table that needs every pixel of width
+   and a header that stays out of the way, so the same block goes back to being
+   a compact left-aligned masthead. */
+.masthead.hero {
+  padding-top: 7vh;
+  text-align: center;
+}
+
+.masthead.hero p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.masthead.hero .scanbar,
+.masthead.hero .statusline {
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.masthead.hero .statusline {
+  justify-content: center;
+}
+
+.masthead.hero h1 {
+  font-size: 27px;
+}
+
+.primer {
+  margin-top: 64px;
+}
+
+.primer-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.pcard {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 18px 20px 20px;
+}
+
+.pcard h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pcard p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.primer-legend {
+  margin-top: 40px;
+}
+
+/* Two columns of label-and-meaning. The tag column is fixed so every
+   definition starts on the same line, which is the whole point of a legend. */
+.primer-legend dl {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 9px 32px;
+}
+
+.primer-legend dl > div {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.primer-legend dt {
+  min-width: 0;
+}
+
+.primer-legend dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.primer-legend .lede {
+  margin: 22px 0 0;
+  max-width: 78ch;
+}
+
+@media (max-width: 640px) {
+  .primer-legend dl > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
