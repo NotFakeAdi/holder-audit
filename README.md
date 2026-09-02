@@ -224,6 +224,44 @@ per holder prices every fungible position plus native SOL, so the tiers reflect
 what the wallet is actually worth. It costs one extra call per uncached holder
 and is stored in the wallet cache alongside enrichment.
 
+## The trader record
+
+Everything else in this tool describes a wallet's behaviour in **the token you
+scanned**. That is a real limit: a holder up 90x here might be up 90x on their
+one lucky bet and down on everything else, and nothing on-chain distinguishes
+those two wallets cheaply. Reconstructing a cross-token record from an RPC means
+parsing thousands of signatures per wallet and pricing every token they touched,
+which is hundreds of extra calls per scan.
+
+With `GMGN_API_KEY` set, `lib/gmgn.js` fetches it instead — per wallet, across
+every token they traded in the last 30 days:
+
+- **win rate**, and how the outcomes were shaped: how many positions went over
+  2x, how many went below −50%
+- **realised**, **unrealised** and **net** profit for the period, plus all-time
+  realised for context
+- average holding period, tags, and how many tokens they deployed themselves
+
+Read that block as what it says: `across all tokens, last 30d`. It is not about
+the scanned token, and confusing the two turns a good trader having a bad month
+into a red flag.
+
+**Two endpoints, shaped differently.** `wallet_profits` is a POST that takes
+every address at once, so the profit figures cost one call for the whole scan.
+`wallet_stats` carries the win rate and takes one address per call, which is why
+`gmgnStatsTop` exists to bound it.
+
+**The free tier bans an IP rather than just refusing a call.** Twenty-two wallets
+fired five at a time earned a `RATE_LIMIT_BANNED` that outlived the scan which
+caused it. Requests are serialised at one every two seconds — measured, not
+guessed: 1.3s got banned, 2s ran clean. Records are cached in `lib/store.js` for
+six hours, which is what makes repeated scans of the same crowd free.
+
+**A missing lookup is never reported as a finding.** `statsKnown` separates "GMGN
+says this wallet traded two tokens" from "we did not get to ask", because
+without it a rate-limited call renders as `only 0 tokens traded` — an accusation
+invented out of our own failure.
+
 ## Parameters
 
 Every threshold is a slider in the Parameters panel, persisted to localStorage
@@ -249,6 +287,9 @@ lib/scan.js              orchestration and serialisation
 lib/store.js             in-memory wallet cache
 lib/dexscreener.js       price and liquidity context
 lib/prices.js            entry price and market cap, from GeckoTerminal candles
+lib/activity.js          every buy and sell in this token, and the cost basis
+lib/rating.js            closed-trade record here, and the trust verdict
+lib/gmgn.js              cross-token trader record, optional
 ```
 
 ## Cost and scale
