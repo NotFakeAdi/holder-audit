@@ -627,3 +627,157 @@ td.down {
 td.quiet {
   color: var(--faint);
 }
+
+/* ---------- expanded tier breakdown ---------- */
+
+/* Only rendered in a filtered tier view. The lead row loses its bottom rule so
+   the pair reads as one block rather than as two unrelated rows. */
+tbody tr.lead td {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+tbody tr.detail td {
+  padding-top: 0;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rule);
+}
+
+tbody tr.detail:hover td,
+tbody tr.lead:hover td {
+  background: var(--panel);
+}
+
+/* Capped, and deliberately narrower than the table. The panel lives in a
+   colspan cell, so left to itself it stretches the full 980px the header row
+   needs — which parks every right-aligned value past the edge of the viewport
+   and makes you scroll sideways to read the thing you just expanded. */
+.detailgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, 185px)) minmax(250px, 380px);
+  justify-content: start;
+  gap: 10px 30px;
+  padding: 10px 0 2px;
+  max-width: 860px;
+}
+
+.dhead {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 8px;
+}
+
+.dnote {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--faint);
+}
+
+.dcol dl {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.dcol dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.dcol dt {
+  color: var(--faint);
+  font-family: var(--sans);
+}
+
+.dcol dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.dcol dd.up {
+  color: var(--clean);
+}
+
+.dcol dd.down {
+  color: var(--flag);
+}
+
+/* Bars are relative to the wallet's largest position, not to its total: the
+   question is whether one holding dominates, and against a total every bar on
+   a diversified wallet is a sliver. */
+.posbars {
+  display: grid;
+  gap: 3px;
+}
+
+.posbar {
+  display: grid;
+  grid-template-columns: 62px 1fr 58px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.psym {
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptrack {
+  height: 7px;
+  background: var(--raise);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ptrack span {
+  display: block;
+  height: 100%;
+  background: var(--cool);
+}
+
+.pusd {
+  text-align: right;
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .detailgrid {
+    grid-template-columns: minmax(0, 420px);
+    gap: 14px;
+  }
+}
+
+/* Spans every column of the breakdown grid: reasons are sentences, and reading
+   them in a 180px column is worse than not showing them. */
+.dfull {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.dwhy {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--faint);
+  max-width: 78ch;
+}
+
+.dwhy b {
+  color: var(--dim);
+  font-weight: 600;
+  margin-right: 6px;
+}

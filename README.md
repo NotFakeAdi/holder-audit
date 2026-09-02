@@ -119,12 +119,38 @@ every holder whose portfolio could be priced lands in exactly one of them. Only
 ordinary holders apart by scale. Defaults:
 
 ```
-shrimp       < $20k
-fish         $20k  – $50k
+shrimp       < $20k          below the reporting floor
+fish         $20k  – $50k    below the reporting floor
 dolphin      $50k  – $100k
-whale        $100k – $1M
-ultra_whale  >= $1M, or 2+ positions over $100k each
+whale        $100k – $500k
+ultra_whale  >= $500k, or 2+ positions over $250k each
 ```
+
+**The table is the notable wallets, not the top fifty.** A wallet appears if it
+is worth `minNotableUsd` — $50k by default — or more across everything it holds.
+That leaves three size groups worth reading: $50k–$100k, $100k–$500k, and
+$500k up, which folds what used to be a separate $1M tier into one group.
+
+Four kinds of wallet stay in at any size, because size is a proxy for "worth a
+look" and not the only reason to look. Fresh and dormant wallets stay, and so do
+the four flagged labels — `team`, `bundle`, `sniper`, `insider_linked` — since
+dropping a deployer-funded wallet for holding $12k would defeat the point of
+running the scan. `NOTABLE_REGARDLESS` in `lib/classify.js` is that list. A
+wallet whose portfolio could not be priced also stays, because a failed lookup
+says nothing about the holder.
+
+Everything scanned is still classified and still counted. The supply bar, the
+percentages and the label counts describe the full scanned set, because leaving
+the top holder out of the table does not make the rest of the token add up
+differently. `notable` on each holder is what the table filters on, and the rank
+stays the holder's real position, so the gaps in the numbering are the wallets
+that did not qualify. Set the floor to 0 to get all of them back.
+
+**Every row expands.** Under each wallet: its position in this token against its
+whole portfolio, how much of the wallet is in stables, when it was first seen,
+its biggest holdings as bars, and every label it earned with the full sentence
+behind each one. The row's own Why column is clamped for scanning; this is the
+readable version.
 
 That means `normal` is now rare: it only appears when pricing failed. To ask
 "did anything notable fire", use `isUnremarkable` in `lib/classify.js` rather

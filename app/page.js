@@ -174,13 +174,18 @@ export default function Home() {
           <TokenFacts data={data} />
 
           <section className="section">
-            <h2>Holders</h2>
+            <h2>Notable wallets</h2>
             <p className="lede">
-              Ranked 1 to 50 by share of circulating supply. Click a label to
-              filter to one tier, which then sorts by share within that tier.
-              Entry market cap and the move since are filled in for whales,
-              ultra whales, dormant wallets and fresh ones — the holders where
-              when they arrived changes what their position means.
+              {data.stats.notable} of the {data.stats.scanned} holders scanned,
+              holding {data.stats.notablePct}% of circulating supply. A wallet
+              is here if it is worth{" "}
+              {data.params.minNotableUsd.toLocaleString()} dollars or more
+              across everything it holds, or if it is fresh, dormant, or carries
+              an insider flag at any size. Ranks are the holder's real position
+              in the token, so the gaps are the wallets that did not qualify.
+              Entry market cap is the market cap when that wallet first received
+              the token, and the move since is how far the price has travelled
+              from there — a dash means no indexed pool covers that entry.
             </p>
             <HolderTable holders={data.holders} />
           </section>
