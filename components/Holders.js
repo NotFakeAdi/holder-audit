@@ -11,6 +11,16 @@ const money = (usd) => {
   return `$${Math.round(n)}`;
 };
 
+// Threshold amounts, where a trailing .0 is noise: money(50000) reads "$50.0k"
+// and a band written "$50.0k–$100k" looks like it means something by the
+// decimal. These are round numbers and should render as round numbers.
+const dollars = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1e6) return `$${+(v / 1e6).toFixed(2)}M`;
+  if (v >= 1e3) return `$${+(v / 1e3).toFixed(1)}k`;
+  return `$${v}`;
+};
+
 // Prices here run from six figures to eight decimal places, so a fixed number
 // of decimals is unreadable at one end or the other.
 const price = (n) => (n >= 1 ? `$${n.toFixed(4)}` : `$${Number(n).toPrecision(3)}`);
@@ -223,7 +233,59 @@ function EntryCells({ h }) {
   );
 }
 
-export function HolderTable({ holders }) {
+// Every wallet is a lead row plus a breakdown panel, so by the third one a
+// single header at the top of the table is off screen and the columns are
+// unlabelled. The header repeats above each wallet instead — cheap, and it
+// turns a long table into a stack of readable cards.
+const COLUMNS = [
+  ["", false],
+  ["Wallet", false],
+  ["Share", true],
+  ["Wallet value", true],
+  ["Entry MC", true],
+  ["Since entry", true],
+  ["Labels", false],
+  ["Txs", true],
+  ["SOL", true],
+  ["Why", false],
+];
+
+function ColumnHead() {
+  return (
+    <tr className="colhead">
+      {COLUMNS.map(([label, num], i) => (
+        <td key={i} className={num ? "num" : undefined}>
+          {label}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+// The dollar band a size tier covers, read off the live parameters rather than
+// hardcoded, so a retuned floor and the chip that describes it cannot disagree.
+// Only the tiers that are defined by money get one; fresh and dormant are not.
+function tierRange(label, p) {
+  if (!p) return null;
+  switch (label) {
+    case "shrimp":
+      return `under ${dollars(p.fishUsd)}`;
+    case "fish":
+      return `${dollars(p.fishUsd)}–${dollars(p.dolphinUsd)}`;
+    case "dolphin":
+      return `${dollars(p.dolphinUsd)}–${dollars(p.whaleUsd)}`;
+    case "whale":
+      return `${dollars(p.whaleUsd)}–${dollars(p.ultraWhaleUsd)}`;
+    case "ultra_whale":
+      return `${dollars(p.ultraWhaleUsd)}+`;
+    case "exchange":
+      return `${dollars(p.exchangeMinUsd)}+`;
+    default:
+      return null;
+  }
+}
+
+export function HolderTable({ holders, params }) {
   const [filter, setFilter] = useState(null);
 
   // The table is the notable wallets, not the top fifty. Everything scanned is
@@ -278,29 +340,19 @@ export function HolderTable({ holders }) {
             style={{ color: filter === l ? "var(--text)" : undefined }}
           >
             {l.replace("_", " ")} ({shown.filter((h) => h.label === l).length})
+            {tierRange(l, params) && (
+              <span className="chiprange"> {tierRange(l, params)}</span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="tablewrap">
         <table>
-          <thead>
-            <tr>
-              <th />
-              <th>Wallet</th>
-              <th className="num">Share</th>
-              <th className="num">Wallet value</th>
-              <th className="num">Entry MC</th>
-              <th className="num">Since entry</th>
-              <th>Labels</th>
-              <th className="num">Txs</th>
-              <th className="num">SOL</th>
-              <th>Why</th>
-            </tr>
-          </thead>
           <tbody>
             {rows.map((h) => (
               <Fragment key={h.owner}>
+              <ColumnHead />
               <tr className="lead">
                 <td className="spine">{h.rank}</td>
                 <td>
