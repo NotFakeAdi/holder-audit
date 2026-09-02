@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULTS, normaliseParams } from "@/lib/classify";
+import { DEFAULTS, normaliseParams, labelName } from "@/lib/classify";
 import Parameters from "@/components/Parameters";
 import { Verdict, SupplyBar, TokenFacts } from "@/components/Overview";
 import { HolderTable } from "@/components/Holders";
@@ -13,6 +13,75 @@ const resolution = (sec) => {
   if (sec >= 3600) return `${sec / 3600} hour`;
   return `${sec / 60} minute`;
 };
+
+// What sits under the form before you have scanned anything. The page was
+// otherwise a search box floating on an acre of empty background, and the
+// three things below are exactly what someone needs to know before they trust
+// a number the scan gives back.
+const PRIMER = [
+  {
+    k: "Only the wallets worth reading",
+    v: "A token with 8,000 holders has a top fifty made mostly of $4,000 positions. This lists the wallets worth $50k or more across everything they hold, plus anything fresh or dormant at any size. The rest is still scanned and still counted in the percentages — it just does not take up a row.",
+  },
+  {
+    k: "Where each one got in",
+    v: "Entry market cap per wallet, and how far the price has moved since. A wallet that woke up after three months of silence at $40k is not the wallet that woke up at $4M, and the entry timestamp alone cannot tell you which one you are looking at.",
+  },
+  {
+    k: "Size is the wallet, not the token",
+    v: "Holding 3% of a $40k launch is $1,200. Every holder's whole portfolio is priced, so the tiers say what a wallet is actually worth, and the breakdown under each row shows what it is holding it in.",
+  },
+];
+
+// Written out rather than generated from LABELS, because the ladder is ordered
+// for the table and this reads better grouped by what the label means.
+const LEGEND = [
+  ["team", "Deployed the token, or was funded directly by the deployer"],
+  ["bundle", "Entered in the same slot window as several others, often sharing a funder"],
+  ["sniper", "In within the first N slots of deploy, with no deployer link"],
+  ["insider_linked", "Funding chain reaches the deployer within N hops"],
+  ["fresh", "Wallet created just before it bought, barely used"],
+  ["dormant_7d", "Silent for a week or more, then woke up for this token"],
+  ["dormant_10d", "Silent for longer. Exclusive with the shorter tier"],
+  ["exchange", "Worth more than the exchange floor. Possibly custodial, worth checking"],
+  ["rich", "Between the rich holder floor and the whale floor"],
+  ["whale", "At or above the whale floor, in any mix of tokens or stables"],
+];
+
+function Primer() {
+  return (
+    <div className="primer">
+      <div className="primer-cards">
+        {PRIMER.map((c) => (
+          <div className="pcard" key={c.k}>
+            <h3>{c.k}</h3>
+            <p>{c.v}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="primer-legend">
+        <div className="dhead">The labels</div>
+        <dl>
+          {LEGEND.map(([l, text]) => (
+            <div key={l}>
+              <dt>
+                <span className={`tag tag-${l}`}>{labelName(l)}</span>
+              </dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="lede">
+          Every threshold behind these is a slider in Parameters, and none of
+          them are facts about the chain — they are your definition of what
+          counts. Calibrate against tokens whose outcome you already know before
+          trading off the labels.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const [mint, setMint] = useState("");
@@ -104,11 +173,23 @@ export default function Home() {
     }
   }
 
+  // Clears the scan without reloading, so the parameters you just tuned survive
+  // into the next token. Deliberately also clears the address: the common case
+  // is auditing a different token, not re-running the same one.
+  function reset() {
+    if (running.current) return;
+    setMint("");
+    setData(null);
+    setError(null);
+    setProgress(null);
+  }
+
   const busy = status !== null;
+  const idle = !data && !busy;
 
   return (
     <main className="wrap">
-      <header className="masthead">
+      <header className={`masthead ${idle ? "hero" : "compact"}`}>
         <h1>Holder audit</h1>
         <p>
           Paste a Solana mint address. Pools, burn addresses and program vaults are
@@ -137,6 +218,11 @@ export default function Home() {
           <button className="btn" type="submit" disabled={busy}>
             {busy ? "Scanning" : "Scan"}
           </button>
+          {(mint || data || error) && (
+            <button type="button" className="btn-ghost" onClick={reset} disabled={busy}>
+              Reset
+            </button>
+          )}
         </form>
 
         <div className="statusline" role="status" aria-live="polite">
@@ -166,6 +252,8 @@ export default function Home() {
           onReset={updateParams}
         />
       </header>
+
+      {idle && !error && <Primer />}
 
       {data && (
         <div className="results">
