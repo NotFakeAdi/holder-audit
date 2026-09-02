@@ -282,7 +282,7 @@ export default function Home() {
               the token, and the move since is how far the price has travelled
               from there — a dash means no indexed pool covers that entry.
             </p>
-            <HolderTable holders={data.holders} />
+            <HolderTable holders={data.holders} status={data.gmgnStatus} />
           </section>
 
           {data.excluded.length > 0 && (
