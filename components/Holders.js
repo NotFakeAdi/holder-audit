@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { labelName } from "@/lib/classify";
 
 const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -9,16 +10,6 @@ const money = (usd) => {
   if (n >= 1e6) return `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`;
   if (n >= 1e3) return `$${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}k`;
   return `$${Math.round(n)}`;
-};
-
-// Threshold amounts, where a trailing .0 is noise: money(50000) reads "$50.0k"
-// and a band written "$50.0k–$100k" looks like it means something by the
-// decimal. These are round numbers and should render as round numbers.
-const dollars = (n) => {
-  const v = Number(n) || 0;
-  if (v >= 1e6) return `$${+(v / 1e6).toFixed(2)}M`;
-  if (v >= 1e3) return `$${+(v / 1e3).toFixed(1)}k`;
-  return `$${v}`;
 };
 
 // Prices here run from six figures to eight decimal places, so a fixed number
@@ -57,15 +48,14 @@ function Addr({ owner, className = "addr" }) {
 }
 
 // Rows are grouped by tier, smallest first, rather than by position size. The
-// ladder runs shrimp to ultra whale, then the timing labels, then the ones that
+// ladder runs shrimp to whale, then the timing labels, then the ones that
 // are actually accusations, so the table reads bottom-up by how much a holder
 // warrants a second look. Anything unlisted sorts last.
 const TIER_ORDER = [
   "shrimp",
   "fish",
-  "dolphin",
+  "rich",
   "whale",
-  "ultra_whale",
   "fresh",
   "dormant_7d",
   "dormant_10d",
@@ -176,14 +166,14 @@ function Breakdown({ h }) {
             <div className="tags">
               {h.labels.map((l) => (
                 <span className={`tag tag-${l}`} key={l}>
-                  {l.replace("_", " ")}
+                  {labelName(l)}
                 </span>
               ))}
             </div>
             <ul className="dwhy">
               {h.reasons.map((r, i) => (
                 <li key={`${r.label}-${i}`}>
-                  <b>{r.label.replace("_", " ")}</b> {r.text}
+                  <b>{labelName(r.label)}</b> {r.text}
                 </li>
               ))}
             </ul>
@@ -262,30 +252,7 @@ function ColumnHead() {
   );
 }
 
-// The dollar band a size tier covers, read off the live parameters rather than
-// hardcoded, so a retuned floor and the chip that describes it cannot disagree.
-// Only the tiers that are defined by money get one; fresh and dormant are not.
-function tierRange(label, p) {
-  if (!p) return null;
-  switch (label) {
-    case "shrimp":
-      return `under ${dollars(p.fishUsd)}`;
-    case "fish":
-      return `${dollars(p.fishUsd)}–${dollars(p.dolphinUsd)}`;
-    case "dolphin":
-      return `${dollars(p.dolphinUsd)}–${dollars(p.whaleUsd)}`;
-    case "whale":
-      return `${dollars(p.whaleUsd)}–${dollars(p.ultraWhaleUsd)}`;
-    case "ultra_whale":
-      return `${dollars(p.ultraWhaleUsd)}+`;
-    case "exchange":
-      return `${dollars(p.exchangeMinUsd)}+`;
-    default:
-      return null;
-  }
-}
-
-export function HolderTable({ holders, params }) {
+export function HolderTable({ holders }) {
   const [filter, setFilter] = useState(null);
 
   // The table is the notable wallets, not the top fifty. Everything scanned is
@@ -339,10 +306,7 @@ export function HolderTable({ holders, params }) {
             onClick={() => setFilter(filter === l ? null : l)}
             style={{ color: filter === l ? "var(--text)" : undefined }}
           >
-            {l.replace("_", " ")} ({shown.filter((h) => h.label === l).length})
-            {tierRange(l, params) && (
-              <span className="chiprange"> {tierRange(l, params)}</span>
-            )}
+            {labelName(l)} ({shown.filter((h) => h.label === l).length})
           </button>
         ))}
       </div>
@@ -374,7 +338,7 @@ export function HolderTable({ holders, params }) {
                   <div className="tags">
                     {h.labels.map((l) => (
                       <span className={`tag tag-${l}`} key={l}>
-                        {l.replace("_", " ")}
+                        {labelName(l)}
                       </span>
                     ))}
                   </div>

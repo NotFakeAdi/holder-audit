@@ -501,22 +501,19 @@ td.spine {
   color: #a8c2e4;
 }
 
+/* The size ladder fades as it descends, so scale reads at a glance. Whale is
+   the top and the only one carrying weight; rich, fish and shrimp descend from
+   there. It took the strongest shade when the ultra tier above it was merged
+   in, so the top of the ladder still looks like the top. */
 .tag-whale {
-  background: rgba(94, 143, 115, 0.15);
-  color: #7fae93;
-}
-
-/* The size ladder fades as it descends, so scale reads at a glance. Only the
-   top two are whales; dolphin, fish and shrimp are the ordinary bands. */
-.tag-ultra_whale {
   background: rgba(94, 143, 115, 0.32);
   color: #a5d4b8;
   font-weight: 600;
 }
 
-.tag-dolphin {
-  background: rgba(94, 143, 115, 0.1);
-  color: #6d947e;
+.tag-rich {
+  background: rgba(94, 143, 115, 0.15);
+  color: #7fae93;
 }
 
 .tag-fish,
@@ -757,7 +754,3 @@ tbody tr.colhead:hover td {
   background: none;
 }
 
-.chiprange {
-  color: var(--faint);
-  font-size: 11.5px;
-}

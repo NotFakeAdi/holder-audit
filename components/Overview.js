@@ -11,8 +11,8 @@ const SOURCE_NOTE = {
 const SEGMENTS = [
   { name: "Insider or bundled", col: "var(--flag)", labels: HOT },
   { name: "Fresh or dormant", col: "var(--cool)", labels: ["fresh", "dormant_7d", "dormant_10d"] },
-  { name: "Whales", col: "var(--clean)", labels: ["ultra_whale", "whale"] },
-  { name: "Everything else", col: "var(--raise)", labels: ["normal", "exchange", "dolphin", "fish", "shrimp"] },
+  { name: "Whales", col: "var(--clean)", labels: ["whale"] },
+  { name: "Everything else", col: "var(--raise)", labels: ["normal", "exchange", "rich", "fish", "shrimp"] },
 ];
 
 export function Verdict({ data }) {
