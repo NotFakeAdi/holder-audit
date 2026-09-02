@@ -921,57 +921,47 @@ tbody tr.colhead:hover td {
   opacity: 0.75;
 }
 
-/* The trade list. Five fixed columns so side, date, size, dollars and market
-   cap all line up down the block and can be compared without reading. */
+/* One row per day, not per transaction. Four columns: when, what went in, what
+   came out, and roughly where the token was while it happened. */
 .trades {
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 
 .trade {
   display: grid;
-  grid-template-columns: 30px 44px 1fr 62px 74px;
+  grid-template-columns: 46px 1fr 1fr 78px;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.tside {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tside.in {
-  color: var(--up);
-}
-
-.tside.out {
-  color: var(--down);
 }
 
 .tday {
   color: var(--faint);
 }
 
-.tamt,
-.tusd,
-.tmc {
-  text-align: right;
+.tin {
+  color: var(--up);
 }
 
-.tamt {
-  color: var(--dim);
-}
-
-.tusd {
-  color: var(--text);
+.tout {
+  color: var(--down);
 }
 
 .tmc {
   color: var(--faint);
+  text-align: right;
+}
+
+/* The sentence over the day rows. It is the reading; they are the working. */
+.dlede {
+  margin: 0 0 10px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dim);
+  max-width: 46ch;
 }
 
 /* The wallet facts that used to be their own column of four rows. They are
