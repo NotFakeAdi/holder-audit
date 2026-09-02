@@ -290,12 +290,16 @@ export function HolderTable({ holders }) {
   return (
     <>
       <div className="barkey" style={{ marginBottom: 16 }}>
+        {/* Not "all" — there is no all any more. This is the unfiltered view of
+            the notable wallets, and calling it "all" invited the reading that a
+            wider list was hiding behind it. It doubles as the way back out of a
+            tier filter. */}
         <button
           className="linkish"
           onClick={() => setFilter(null)}
           style={{ color: filter ? undefined : "var(--text)" }}
         >
-          all ({shown.length})
+          notable ({shown.length})
         </button>
         {labels.map((l) => (
           <button
