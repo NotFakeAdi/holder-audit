@@ -4,13 +4,26 @@
   --raise: #212836;
   --rule: #2a3140;
   --text: #e8e5de;
-  --dim: #868fa0;
-  --faint: #5d6675;
+  /* Contrast ratios against --ground, the darkest thing text sits on. The old
+     values were 5.6 and 3.1: --faint failed AA on every surface and was doing
+     the most work on the page, carrying every field label in the wallet
+     breakdown and every reason under a row. Both are lifted until the
+     hardest case — --faint on --raise, the lightest panel — clears 4.5. */
+  --dim: #a3aec2;    /* 8.1 on ground, 6.6 on raise */
+  --faint: #838fa2;  /* 5.5 on ground, 4.5 on raise */
 
+  /* Fills: bars, tag backgrounds, the supply chart. Muted on purpose, and
+     never used for text. */
   --flag: #c0483a;
   --warn: #c79a45;
   --clean: #5e8f73;
   --cool: #5b7ba8;
+
+  /* The same three as text. A fill that reads well as a 30px bar is too dark
+     at 12px, which is why -9.1% took squinting to read. */
+  --up: #7cb894;     /* 7.9 on ground */
+  --down: #e07264;   /* 5.8 on ground */
+  --alert: #d5a94f;  /* 8.3 on ground */
 
 
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -149,7 +162,7 @@ select {
 }
 
 .statusline .err {
-  color: var(--flag);
+  color: var(--down);
 }
 
 .pulse {
@@ -308,13 +321,13 @@ select {
   font-weight: 600;
 }
 .verdict.bad b {
-  color: var(--flag);
+  color: var(--down);
 }
 .verdict.mid b {
-  color: var(--warn);
+  color: var(--alert);
 }
 .verdict.ok b {
-  color: var(--clean);
+  color: var(--up);
 }
 
 .bar {
@@ -347,11 +360,13 @@ select {
   font-style: normal;
 }
 
+/* Separators are borders on the cells, not a 1px gap over a lighter backdrop.
+   With the gap trick, the unfilled remainder of the last row rendered as a
+   wide slab of --rule that read as a broken panel. Now it is just the panel. */
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-  gap: 1px;
-  background: var(--rule);
+  background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: 6px;
   overflow: hidden;
@@ -361,6 +376,8 @@ select {
 .fact {
   background: var(--panel);
   padding: 13px 16px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .fact .k {
@@ -380,11 +397,15 @@ select {
   margin-top: 3px;
 }
 
+/* A live mint authority is the single worst thing on this page. It read as
+   quiet mustard next to "revoked" in quiet green — both now carry their real
+   weight. */
 .fact .v.live {
-  color: var(--warn);
+  color: var(--alert);
+  font-weight: 600;
 }
 .fact .v.safe {
-  color: var(--clean);
+  color: var(--up);
 }
 
 .section {
@@ -567,11 +588,13 @@ td.spine {
    verdict, so a row that moved reads at a glance without the table turning
    into a heat map. */
 td.up {
-  color: var(--clean);
+  color: var(--up);
+  font-weight: 500;
 }
 
 td.down {
-  color: var(--flag);
+  color: var(--down);
+  font-weight: 500;
 }
 
 td.quiet {
@@ -582,20 +605,26 @@ td.quiet {
 
 /* Only rendered in a filtered tier view. The lead row loses its bottom rule so
    the pair reads as one block rather than as two unrelated rows. */
+/* The lead row and its breakdown are one wallet, so they share one surface and
+   one bottom rule. Before this they sat on the page background with nothing
+   grouping them, and two wallets in a row read as four unrelated bands. */
 tbody tr.lead td {
+  background: var(--panel);
   border-bottom: none;
-  padding-bottom: 4px;
+  padding-top: 11px;
+  padding-bottom: 6px;
 }
 
 tbody tr.detail td {
+  background: var(--panel);
   padding-top: 0;
   padding-bottom: 18px;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: none;
 }
 
 tbody tr.detail:hover td,
 tbody tr.lead:hover td {
-  background: var(--panel);
+  background: var(--raise);
 }
 
 /* Capped, and deliberately narrower than the table. The panel lives in a
@@ -636,14 +665,28 @@ tbody tr.lead:hover td {
 
 .dcol dl > div {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: baseline;
+  gap: 8px;
   font-size: 12.5px;
 }
 
 .dcol dt {
   color: var(--faint);
   font-family: var(--sans);
+  white-space: nowrap;
+}
+
+/* Label and value can sit 100px apart in a 185px column, which is exactly the
+   distance at which the eye loses the pairing. A leader line carries it. */
+.dcol dl > div::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px dotted var(--rule);
+  transform: translateY(-3px);
+}
+
+.dcol dd {
+  order: 3;
 }
 
 .dcol dd {
@@ -652,11 +695,11 @@ tbody tr.lead:hover td {
 }
 
 .dcol dd.up {
-  color: var(--clean);
+  color: var(--up);
 }
 
 .dcol dd.down {
-  color: var(--flag);
+  color: var(--down);
 }
 
 /* Bars are relative to the wallet's largest position, not to its total: the
@@ -737,11 +780,12 @@ tbody tr.lead:hover td {
    lying about the table's structure. */
 tr.colhead td {
   font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--dim);
-  padding: 22px 12px 6px;
-  border-bottom: 1px solid var(--rule);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 26px 12px 7px;
   white-space: nowrap;
 }
 

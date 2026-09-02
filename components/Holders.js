@@ -82,7 +82,11 @@ const tierRank = (l) => {
 // fifty rows: it carries the notable ones, and on a list that short the
 // breakdown is the point rather than an interruption.
 function Breakdown({ h }) {
-  const positions = h.positions ?? [];
+  // Dust is not a holding. searchAssets prices everything a wallet has ever
+  // been airdropped, so the list ran five rows of "$0" with stub bars under
+  // the real positions — noise that cost more attention than it returned.
+  const positions = (h.positions ?? []).filter((p) => p.usd >= 1);
+  const dust = (h.positions?.length ?? 0) - positions.length;
   const top = positions[0]?.usd ?? 0;
   const stablePct = h.usdTotal > 0 ? (h.stableUsd / h.usdTotal) * 100 : 0;
 
@@ -128,8 +132,13 @@ function Breakdown({ h }) {
                 <dt>First seen</dt>
                 <dd>{h.firstTxTs ? stamp(h.firstTxTs).slice(0, 10) : "—"}</dd>
               </div>
-              {h.dormantGapDays !== null && h.dormantGapDays !== undefined && (
-                <div><dt>Silent before</dt><dd>{h.dormantGapDays} days</dd></div>
+              {h.dormantGapDays > 0 && (
+                <div>
+                  <dt>Silent before</dt>
+                  <dd>
+                    {h.dormantGapDays} day{h.dormantGapDays === 1 ? "" : "s"}
+                  </dd>
+                </div>
               )}
             </dl>
           </div>
@@ -138,7 +147,11 @@ function Breakdown({ h }) {
             <div className="dhead">
               Biggest holdings
               {h.positionCount > positions.length && (
-                <span className="dnote"> top {positions.length} of {h.positionCount}</span>
+                <span className="dnote">
+                  {" "}
+                  top {positions.length} of {h.positionCount}
+                  {dust > 0 ? `, ${dust} under $1 hidden` : ""}
+                </span>
               )}
             </div>
             {positions.length ? (
@@ -154,7 +167,7 @@ function Breakdown({ h }) {
                 ))}
               </div>
             ) : (
-              <p className="empty">Nothing here could be priced.</p>
+              <p className="empty">Nothing here is worth more than a dollar.</p>
             )}
           </div>
 
