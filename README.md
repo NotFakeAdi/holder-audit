@@ -69,7 +69,7 @@ Raydium, Meteora and pump.fun addresses that goes stale weekly, the adapter
 checks whether each holder account is owned by a program instead of the System
 Program. Pools, bonding curves, vaults, staking contracts and most bridges all
 fail that test automatically. One batched RPC call covers the whole top 150, and
-the same call returns the SOL balance used for exchange detection.
+the same call returns the SOL balance shown on each row.
 
 **Entry time comes from the token account, not the wallet.** A holder's
 associated token account exists for one mint only, so its oldest signature is
@@ -102,7 +102,7 @@ created at migration. The panel says which source answered.
 | `fresh` | Wallet created just before it bought, barely used |
 | `dormant_7d` | Silent for 7 to 10 days, then woke up for this token |
 | `dormant_10d` | Silent for 10 days or more. Exclusive with `dormant_7d` |
-| `exchange` | Enormous transaction count plus a large native balance. Suppresses the size tier |
+| `exchange` | Worth more than the exchange floor across everything it holds. Possibly custodial |
 | `shrimp` | Wallet worth less than the fish floor |
 | `fish` | Between the fish and dolphin floors |
 | `dolphin` | Between the dolphin and whale floors |
@@ -130,20 +130,59 @@ That means `normal` is now rare: it only appears when pricing failed. To ask
 "did anything notable fire", use `isUnremarkable` in `lib/classify.js` rather
 than testing for the `normal` label.
 
-**Exchanges never get a size tier.** A hot wallet's float is customer money, so
-counting it as an ultra whale overstates concentration. When `exchange` fires the
-size tier is skipped, and the holder table sorts it into its own group.
+**Exchange is a size test and nothing else.** A wallet worth more than
+`exchangeMinUsd` — $5M by default — is tagged `exchange`. Transaction count is
+not consulted, and deliberately so: enrichment stops walking at
+`MAX_SIG_PAGES * SIG_PAGE` signatures, so `txCount` tops out at 3,000, and a
+rule built on it is broken in both directions. Set the threshold above the cap
+and the label is unreachable, which is how a MEXC hot wallet holding 32,783 SOL
+once came back as the token's only ultra whale. Accept a saturated count as
+"at least 3,000" instead and every busy trader qualifies. Neither is custody.
+Portfolio value does not saturate, so that is the whole test now.
 
-The activity half of that test accepts a saturated count. Enrichment stops
-walking at `MAX_SIG_PAGES * SIG_PAGE` signatures, so `txCount` tops out at 3,000
-and any threshold above that is unreachable — the label sat dead for a while, and
-a MEXC hot wallet holding 32,783 SOL came back tagged as the token's only ultra
-whale. Keep `exchangeMinTx` at or below the enrichment ceiling.
+**It is a prompt, not a finding.** Size alone cannot tell a hot wallet from a
+genuine eight-figure holder, and at $5M it will sometimes be wrong. So the size
+tier is still assigned rather than withheld: an exchange-tagged wallet also
+carries `ultra_whale`, and the row says how big it actually is.
 
-Both signals are needed. Distinct-holding count alone does not separate them: the
-MEXC wallet held 1,000 priced positions, but two ordinary whales on the same
-token held 518 and 490. The native balance is what actually splits them — 32,783
-SOL against a third-place holder with 32.
+Concentration is still not overstated by it. `exchange` outranks every size tier
+in `LABELS`, so it stays the primary label, and everything that aggregates —
+the supply bar, the counts, the verdict — reads the wallet as an exchange rather
+than as an ultra whale. Only the tag list on the row gained anything.
+
+**Entry market cap, and the move since.** An entry timestamp on its own does not
+say much. The same timestamp against the price at that moment does: a wallet
+that sat dormant for three months and woke up at $40k is a different wallet from
+one that woke up at $4M. The holder table fills in the market cap each holder
+entered at and how far the price has moved since, for whales, ultra whales,
+dormant wallets and fresh ones — the four groups where when they arrived changes
+what the position means. Everyone else is left blank on purpose, so the column
+reads as a shortlist rather than as noise.
+
+The prices come from GeckoTerminal's OHLCV endpoint, which is free, keyless, and
+returns up to 1000 candles per call. `lib/prices.js` picks the finest resolution
+whose 1000 candles span every entry in the scan, so a token launched this
+morning is priced to the minute and a three-month-old one to the hour, then adds
+one minute-resolution pass over the earliest entries, where price moves fastest
+and a wide candle says least. Two or three calls for the whole scan, none of
+them Helius credits.
+
+Three things to know before reading a number off it:
+
+- **It is price change, not realised PnL.** We know when a holder entered, not
+  what they paid, and anyone who has added or trimmed since has a cost basis
+  this cannot see. The tooltip shows today's balance valued at the entry price
+  and valued now, which is the true gain only for someone who has not touched
+  the position.
+- **A buy inside a candle is placed by interpolation.** On a launch candle that
+  opened at $30k and closed at $900k, neither endpoint is the answer, so the
+  price is interpolated across the candle by where in it the buy landed. Treat
+  the market cap as the right order of magnitude, not the exact print. The
+  footer says which resolution the scan actually got.
+- **History stops at about six months.** Measured, not documented: the oldest
+  BONK pool on DexScreener was created in December 2022 and its day candles
+  still start 184 days ago. Entries older than that report as unknown, which is
+  a dash in the table. For a memecoin audit this never comes up.
 
 **Size is the wallet, not the token.** Share of one token says nothing
 about who is holding it — 3% of a $40k launch is $1,200. One `searchAssets` call
@@ -175,6 +214,7 @@ lib/funding.js           deployer ancestry over the funding graph
 lib/scan.js              orchestration and serialisation
 lib/store.js             in-memory wallet cache
 lib/dexscreener.js       price and liquidity context
+lib/prices.js            entry price and market cap, from GeckoTerminal candles
 ```
 
 ## Cost and scale

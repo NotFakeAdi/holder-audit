@@ -413,7 +413,7 @@ select {
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 720px;
+  min-width: 980px;
 }
 
 th {
@@ -453,6 +453,9 @@ td.spine {
 .addr {
   text-decoration: none;
   border-bottom: 1px solid var(--rule);
+  /* Two entry columns made the table wide enough that a squeezed address
+     column breaks a 9-character address across two lines. It scrolls instead. */
+  white-space: nowrap;
 }
 
 .addr:hover {
@@ -608,4 +611,19 @@ td.spine {
   .btn-ghost {
     flex: 1;
   }
+}
+
+/* Entry-context columns. Green and red only ever appear here and in the
+   verdict, so a row that moved reads at a glance without the table turning
+   into a heat map. */
+td.up {
+  color: var(--clean);
+}
+
+td.down {
+  color: var(--flag);
+}
+
+td.quiet {
+  color: var(--faint);
 }
