@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -10,21 +10,6 @@ const money = (usd) => {
   if (n >= 1e3) return `$${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}k`;
   return `$${Math.round(n)}`;
 };
-
-// Entry context is only shown for the holders it says something about. On a
-// shrimp that bought last week it is noise; on a wallet that sat dormant for
-// three months and woke up at $80k it is the whole point. Whales get it because
-// size plus timing is what separates conviction from a lucky exit that has not
-// happened yet.
-const DETAIL_LABELS = new Set([
-  "whale",
-  "ultra_whale",
-  "dormant_7d",
-  "dormant_10d",
-  "fresh",
-]);
-
-const wantsDetail = (h) => h.labels.some((l) => DETAIL_LABELS.has(l));
 
 // Prices here run from six figures to eight decimal places, so a fixed number
 // of decimals is unreadable at one end or the other.
@@ -118,11 +103,123 @@ const tierRank = (l) => {
   return i === -1 ? TIER_ORDER.length : i;
 };
 
-// The two entry columns for one row. Blank rather than a dash on holders the
-// detail is not for, so the eye runs straight down the whales and the wallets
-// that woke up, which is the reason these columns exist.
+// One wallet's other holdings, biggest first, plus every label it earned and
+// why. searchAssets prices every fungible position it can, so the holdings are
+// the wallet as the oracle sees it — not a trade history, and not proof of
+// anything the wallet did earlier.
+//
+// This used to be reserved for the whale and dormant tier views, on the theory
+// that fifty expanded rows would bury the ranking. The table no longer carries
+// fifty rows: it carries the notable ones, and on a list that short the
+// breakdown is the point rather than an interruption.
+function Breakdown({ h }) {
+  const positions = h.positions ?? [];
+  const top = positions[0]?.usd ?? 0;
+  const stablePct = h.usdTotal > 0 ? (h.stableUsd / h.usdTotal) * 100 : 0;
+
+  return (
+    <tr className="detail">
+      <td />
+      <td colSpan={9}>
+        <div className="detailgrid">
+          <div className="dcol">
+            <div className="dhead">This token</div>
+            <dl>
+              <div><dt>Position now</dt><dd>{h.positionUsd === null ? "—" : money(h.positionUsd)}</dd></div>
+              <div><dt>Entered at</dt><dd>{h.entryMcap === null ? "—" : `${money(h.entryMcap)} mc`}</dd></div>
+              <div>
+                <dt>Move since</dt>
+                <dd className={h.pnlPct === null ? "" : h.pnlPct >= 0 ? "up" : "down"}>
+                  {h.pnlPct === null ? "—" : moved(h.pnlPct)}
+                </dd>
+              </div>
+              <div>
+                <dt>Share of wallet</dt>
+                <dd>
+                  {h.positionUsd !== null && h.usdTotal > 0
+                    ? `${((h.positionUsd / h.usdTotal) * 100).toFixed(1)}%`
+                    : "—"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="dcol">
+            <div className="dhead">Wallet</div>
+            <dl>
+              <div><dt>Total value</dt><dd>{h.usdKnown ? money(h.usdTotal) : "unpriced"}</dd></div>
+              <div>
+                <dt>In stables</dt>
+                <dd>
+                  {h.usdKnown ? `${money(h.stableUsd)} (${stablePct.toFixed(0)}%)` : "—"}
+                </dd>
+              </div>
+              <div><dt>Priced holdings</dt><dd>{h.positionCount || "—"}</dd></div>
+              <div>
+                <dt>First seen</dt>
+                <dd>{h.firstTxTs ? stamp(h.firstTxTs).slice(0, 10) : "—"}</dd>
+              </div>
+              {h.dormantGapDays !== null && h.dormantGapDays !== undefined && (
+                <div><dt>Silent before</dt><dd>{h.dormantGapDays} days</dd></div>
+              )}
+            </dl>
+          </div>
+
+          <div className="dcol wide">
+            <div className="dhead">
+              Biggest holdings
+              {h.positionCount > positions.length && (
+                <span className="dnote"> top {positions.length} of {h.positionCount}</span>
+              )}
+            </div>
+            {positions.length ? (
+              <div className="posbars">
+                {positions.map((p, i) => (
+                  <div className="posbar" key={`${p.symbol}-${i}`}>
+                    <span className="psym">{p.symbol}</span>
+                    <span className="ptrack">
+                      <span style={{ width: `${top > 0 ? Math.max(2, (p.usd / top) * 100) : 0}%` }} />
+                    </span>
+                    <span className="pusd">{money(p.usd)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty">Nothing here could be priced.</p>
+            )}
+          </div>
+
+          {/* The row's own Why cell is clamped to 34ch and joins the reasons
+              with dots, which is right for scanning and useless for reading.
+              Here each label gets its own line and its full sentence. */}
+          <div className="dfull">
+            <div className="dhead">Why it is here</div>
+            <div className="tags">
+              {h.labels.map((l) => (
+                <span className={`tag tag-${l}`} key={l}>
+                  {l.replace("_", " ")}
+                </span>
+              ))}
+            </div>
+            <ul className="dwhy">
+              {h.reasons.map((r, i) => (
+                <li key={`${r.label}-${i}`}>
+                  <b>{r.label.replace("_", " ")}</b> {r.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// The two entry columns for one row. Every holder gets them: the market cap a
+// wallet walked in at is the cheapest way to read a holder list top to bottom,
+// and restricting it to the notable tiers meant the one thing you want to
+// compare across rows was missing from most of them.
 function EntryCells({ h }) {
-  if (!wantsDetail(h)) return <><td className="num quiet" /><td className="num quiet" /></>;
   if (h.entryMcap === null && h.pnlPct === null) {
     return (
       <>
@@ -160,20 +257,35 @@ function EntryCells({ h }) {
 export function HolderTable({ holders }) {
   const [filter, setFilter] = useState(null);
 
+  // The table is the notable wallets, not the top fifty. Everything scanned is
+  // still in `holders` and still drives the supply bar and the percentages —
+  // this is only what is worth reading row by row.
+  const shown = holders.filter((h) => h.notable);
+
   // Filter chips follow the same ladder, so the legend and the table agree.
-  const labels = [...new Set(holders.map((h) => h.label))].sort(
+  const labels = [...new Set(shown.map((h) => h.label))].sort(
     (a, b) => tierRank(a) - tierRank(b)
   );
 
-  // Unfiltered, this is the top 50 and reads as a ranking: 1 to 50 by size,
-  // tier ignored. Grouping only helps once you have picked a tier to look at,
-  // and filtered views sort by share within that tier.
+  // Unfiltered this keeps scan order, so the ranks stay the holder's real
+  // position in the token and the gaps between them show how much was skipped.
+  // Filtered views sort by share within the tier.
   const rows = filter
-    ? holders
+    ? shown
         .filter((h) => h.label === filter)
         .slice()
         .sort((a, b) => b.pct - a.pct)
-    : holders.slice().sort((a, b) => a.rank - b.rank);
+    : shown.slice().sort((a, b) => a.rank - b.rank);
+
+  if (!shown.length) {
+    return (
+      <p className="empty">
+        Nothing in the scanned holders clears the reporting floor, and none of
+        them are fresh, dormant or flagged. Lower the floor in Parameters to see
+        the smaller holders.
+      </p>
+    );
+  }
 
   return (
     <>
@@ -183,7 +295,7 @@ export function HolderTable({ holders }) {
           onClick={() => setFilter(null)}
           style={{ color: filter ? undefined : "var(--text)" }}
         >
-          all ({holders.length})
+          all ({shown.length})
         </button>
         {labels.map((l) => (
           <button
@@ -192,7 +304,7 @@ export function HolderTable({ holders }) {
             onClick={() => setFilter(filter === l ? null : l)}
             style={{ color: filter === l ? "var(--text)" : undefined }}
           >
-            {l.replace("_", " ")} ({holders.filter((h) => h.label === l).length})
+            {l.replace("_", " ")} ({shown.filter((h) => h.label === l).length})
           </button>
         ))}
       </div>
@@ -215,7 +327,8 @@ export function HolderTable({ holders }) {
           </thead>
           <tbody>
             {rows.map((h) => (
-              <tr key={h.owner}>
+              <Fragment key={h.owner}>
+              <tr className="lead">
                 <td className="spine">{h.rank}</td>
                 <td>
                   <Addr owner={h.owner} />
@@ -248,6 +361,8 @@ export function HolderTable({ holders }) {
                 <td className="num">{h.nativeSol < 0.01 ? "0" : h.nativeSol.toFixed(2)}</td>
                 <td className="why">{h.reasons.map((r) => r.text).join(" · ")}</td>
               </tr>
+              <Breakdown h={h} />
+              </Fragment>
             ))}
           </tbody>
         </table>
