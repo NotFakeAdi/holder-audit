@@ -81,14 +81,44 @@ const tierRank = (l) => {
 // that fifty expanded rows would bury the ranking. The table no longer carries
 // fifty rows: it carries the notable ones, and on a list that short the
 // breakdown is the point rather than an interruption.
+// Compact date, for a trade list where the year is almost always this one.
+const day = (ts) => {
+  const d = new Date(ts * 1000);
+  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${m[d.getUTCMonth()]} ${d.getUTCDate()}`;
+};
+
+const qty = (n) => {
+  const v = Math.abs(n);
+  if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1)}k`;
+  return v.toFixed(v < 10 ? 2 : 0);
+};
+
+const signed = (usd) => `${usd >= 0 ? "+" : "−"}${money(Math.abs(usd))}`;
+
+// One wallet, in three columns: what the position is, what it cost and what it
+// made, and what they actually did to get there.
+//
+// The previous version had four blocks, and one of them ("why it is here")
+// restated the label and the reason already sitting on the row two lines above.
+// The holdings list ran down to a dollar. Both are gone: what is left is the
+// part the row cannot say.
 function Breakdown({ h }) {
-  // Dust is not a holding. searchAssets prices everything a wallet has ever
-  // been airdropped, so the list ran five rows of "$0" with stub bars under
-  // the real positions — noise that cost more attention than it returned.
-  const positions = (h.positions ?? []).filter((p) => p.usd >= 1);
-  const dust = (h.positions?.length ?? 0) - positions.length;
+  // A holding worth less than a thousandth of the wallet is not a holding, it
+  // is an airdrop. The old cutoff was a flat dollar, which on a $625k wallet
+  // still left five rows of $1-to-$143 dust under the one position that
+  // mattered.
+  const all = h.positions ?? [];
+  const floor = Math.max(50, (h.usdTotal ?? 0) * 0.001);
+  const positions = all.filter((p) => p.usd >= floor);
+  const hidden = (h.positionCount ?? all.length) - positions.length;
   const top = positions[0]?.usd ?? 0;
-  const stablePct = h.usdTotal > 0 ? (h.stableUsd / h.usdTotal) * 100 : 0;
+
+  const p = h.pnl;
+  const trades = h.trades ?? [];
+  const dcas = (h.buys ?? 0) - 1;
 
   return (
     <tr className="detail">
@@ -96,100 +126,129 @@ function Breakdown({ h }) {
       <td colSpan={9}>
         <div className="detailgrid">
           <div className="dcol">
-            <div className="dhead">This token</div>
+            <div className="dhead">Position</div>
             <dl>
-              <div><dt>Position now</dt><dd>{h.positionUsd === null ? "—" : money(h.positionUsd)}</dd></div>
-              <div><dt>Entered at</dt><dd>{h.entryMcap === null ? "—" : `${money(h.entryMcap)} mc`}</dd></div>
               <div>
-                <dt>Move since</dt>
-                <dd className={h.pnlPct === null ? "" : h.pnlPct >= 0 ? "up" : "down"}>
-                  {h.pnlPct === null ? "—" : moved(h.pnlPct)}
+                <dt>Holding</dt>
+                <dd>
+                  {h.positionUsd === null ? "—" : money(h.positionUsd)}
+                  {h.usdTotal > 0 && h.positionUsd !== null && (
+                    <span className="dsub">
+                      {" "}
+                      {/* Capped at 100. The numerator is the balance at the
+                          DexScreener price and the denominator is Helius
+                          pricing the same position, so on a thin token the two
+                          disagree enough to print "104% of wallet". */}
+                      {Math.min(100, (h.positionUsd / h.usdTotal) * 100).toFixed(0)}% of wallet
+                    </span>
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>Share of wallet</dt>
+                <dt>{p ? "Avg entry" : "Entered at"}</dt>
                 <dd>
-                  {h.positionUsd !== null && h.usdTotal > 0
-                    ? `${((h.positionUsd / h.usdTotal) * 100).toFixed(1)}%`
-                    : "—"}
+                  {p?.avgMcap ? `${money(p.avgMcap)} mc` : h.entryMcap ? `${money(h.entryMcap)} mc` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Bought</dt>
+                <dd>
+                  {h.buys === null ? "—" : `${h.buys}×`}
+                  {dcas > 0 && <span className="dsub"> {dcas} after the first</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>Sold</dt>
+                <dd className={h.sells > 0 ? "down" : undefined}>
+                  {h.sells === null ? "—" : h.sells === 0 ? "never" : `${h.sells}×`}
                 </dd>
               </div>
             </dl>
           </div>
 
           <div className="dcol">
-            <div className="dhead">Wallet</div>
-            <dl>
-              <div><dt>Total value</dt><dd>{h.usdKnown ? money(h.usdTotal) : "unpriced"}</dd></div>
-              <div>
-                <dt>In stables</dt>
-                <dd>
-                  {h.usdKnown ? `${money(h.stableUsd)} (${stablePct.toFixed(0)}%)` : "—"}
-                </dd>
-              </div>
-              <div><dt>Priced holdings</dt><dd>{h.positionCount || "—"}</dd></div>
-              <div>
-                <dt>First seen</dt>
-                <dd>{h.firstTxTs ? stamp(h.firstTxTs).slice(0, 10) : "—"}</dd>
-              </div>
-              {h.dormantGapDays > 0 && (
+            <div className="dhead">
+              Profit and loss
+              {h.historyPartial && <span className="dnote"> history too long to read</span>}
+            </div>
+            {p ? (
+              <dl>
                 <div>
-                  <dt>Silent before</dt>
-                  <dd>
-                    {h.dormantGapDays} day{h.dormantGapDays === 1 ? "" : "s"}
+                  <dt>Net</dt>
+                  <dd className={p.netUsd >= 0 ? "up" : "down"}>
+                    {signed(p.netUsd)}
+                    <span className="dsub"> {moved(p.netPct)}</span>
                   </dd>
                 </div>
-              )}
-            </dl>
+                <div><dt>Cost</dt><dd>{money(p.costUsd)}</dd></div>
+                <div>
+                  <dt>Realised</dt>
+                  <dd className={p.realisedUsd > 0 ? "up" : undefined}>
+                    {p.hasSold ? money(p.realisedUsd) : "nothing out"}
+                  </dd>
+                </div>
+                <div><dt>Still in</dt><dd>{money(p.holdingUsd)}</dd></div>
+              </dl>
+            ) : (
+              <p className="empty">
+                {h.historyPartial
+                  ? "Too many transactions on this account to price a cost basis."
+                  : "Not enough priced history for a cost basis. The move since entry on the row is price change, not their profit."}
+              </p>
+            )}
           </div>
 
           <div className="dcol wide">
             <div className="dhead">
-              Biggest holdings
-              {h.positionCount > positions.length && (
-                <span className="dnote">
-                  {" "}
-                  top {positions.length} of {h.positionCount}
-                  {dust > 0 ? `, ${dust} under $1 hidden` : ""}
-                </span>
-              )}
+              Trades
+              {trades.length > 0 && <span className="dnote"> newest first</span>}
             </div>
-            {positions.length ? (
-              <div className="posbars">
-                {positions.map((p, i) => (
-                  <div className="posbar" key={`${p.symbol}-${i}`}>
-                    <span className="psym">{p.symbol}</span>
-                    <span className="ptrack">
-                      <span style={{ width: `${top > 0 ? Math.max(2, (p.usd / top) * 100) : 0}%` }} />
+            {trades.length ? (
+              <div className="trades">
+                {trades.map((t, i) => (
+                  <div className="trade" key={`${t.ts}-${i}`}>
+                    <span className={`tside ${t.amount > 0 ? "in" : "out"}`}>
+                      {t.amount > 0 ? "buy" : "sell"}
                     </span>
-                    <span className="pusd">{money(p.usd)}</span>
+                    <span className="tday">{day(t.ts)}</span>
+                    <span className="tamt">{qty(t.amount)}</span>
+                    <span className="tusd">{t.usd === null ? "—" : money(t.usd)}</span>
+                    <span className="tmc">{t.mcap === null ? "—" : `${money(t.mcap)} mc`}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="empty">Nothing here is worth more than a dollar.</p>
+              <p className="empty">Could not read this account&rsquo;s history.</p>
             )}
           </div>
 
-          {/* The row's own Why cell is clamped to 34ch and joins the reasons
-              with dots, which is right for scanning and useless for reading.
-              Here each label gets its own line and its full sentence. */}
-          <div className="dfull">
-            <div className="dhead">Why it is here</div>
-            <div className="tags">
-              {h.labels.map((l) => (
-                <span className={`tag tag-${l}`} key={l}>
-                  {labelName(l)}
-                </span>
-              ))}
+          <div className="dcol wide">
+            <div className="dhead">
+              Rest of the wallet
+              {hidden > 0 && <span className="dnote"> {hidden} smaller hidden</span>}
             </div>
-            <ul className="dwhy">
-              {h.reasons.map((r, i) => (
-                <li key={`${r.label}-${i}`}>
-                  <b>{labelName(r.label)}</b> {r.text}
-                </li>
-              ))}
-            </ul>
+            {positions.length ? (
+              <div className="posbars">
+                {positions.map((z, i) => (
+                  <div className="posbar" key={`${z.symbol}-${i}`}>
+                    <span className="psym">{z.symbol}</span>
+                    <span className="ptrack">
+                      <span style={{ width: `${top > 0 ? Math.max(2, (z.usd / top) * 100) : 0}%` }} />
+                    </span>
+                    <span className="pusd">{money(z.usd)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty">Nothing else worth listing.</p>
+            )}
+            <p className="dmeta">
+              {h.usdKnown ? money(h.usdTotal) : "unpriced"} total
+              {h.usdKnown && h.stableUsd > 0 && ` · ${money(h.stableUsd)} in stables`}
+              {h.firstTxTs ? ` · wallet first seen ${stamp(h.firstTxTs).slice(0, 10)}` : ""}
+              {h.dormantGapDays > 0 &&
+                ` · silent ${h.dormantGapDays} day${h.dormantGapDays === 1 ? "" : "s"} before buying`}
+            </p>
           </div>
         </div>
       </td>

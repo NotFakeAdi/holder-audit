@@ -637,11 +637,11 @@ tbody tr.lead:hover td {
    and makes you scroll sideways to read the thing you just expanded. */
 .detailgrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(150px, 185px)) minmax(250px, 380px);
+  grid-template-columns: minmax(160px, 200px) minmax(160px, 200px) minmax(280px, 360px);
   justify-content: start;
-  gap: 10px 30px;
-  padding: 10px 0 2px;
-  max-width: 860px;
+  gap: 18px 34px;
+  padding: 12px 0 2px;
+  max-width: 900px;
 }
 
 .dhead {
@@ -906,4 +906,86 @@ tbody tr.colhead:hover td {
     grid-template-columns: 1fr;
     gap: 3px;
   }
+}
+
+/* A qualifier on a value — "38% of wallet", "3 after the first". Same line,
+   clearly subordinate, so the number stays the thing you read first. */
+.dsub {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.dcol dd.up .dsub,
+.dcol dd.down .dsub {
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* The trade list. Five fixed columns so side, date, size, dollars and market
+   cap all line up down the block and can be compared without reading. */
+.trades {
+  display: grid;
+  gap: 3px;
+}
+
+.trade {
+  display: grid;
+  grid-template-columns: 30px 44px 1fr 62px 74px;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tside {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tside.in {
+  color: var(--up);
+}
+
+.tside.out {
+  color: var(--down);
+}
+
+.tday {
+  color: var(--faint);
+}
+
+.tamt,
+.tusd,
+.tmc {
+  text-align: right;
+}
+
+.tamt {
+  color: var(--dim);
+}
+
+.tusd {
+  color: var(--text);
+}
+
+.tmc {
+  color: var(--faint);
+}
+
+/* The wallet facts that used to be their own column of four rows. They are
+   context, not findings, so they read as one sentence under the holdings. */
+.dmeta {
+  margin: 10px 0 0;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.dcol .empty {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 34ch;
 }
