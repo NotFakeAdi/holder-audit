@@ -98,6 +98,28 @@ const qty = (n) => {
 
 const signed = (usd) => `${usd >= 0 ? "+" : "−"}${money(Math.abs(usd))}`;
 
+// "55 times", not "55×". The multiplication sign is already how this page
+// writes a return — a wallet up ninety-fold reads "90.8x" one column over — so
+// using it for a count made "Sold 23×" look like a 23-fold gain.
+const times = (n) => `${n} time${n === 1 ? "" : "s"}`;
+
+// One sentence saying what the day rows below add up to, because a list of
+// dates is data and this is the reading of it.
+function story(h) {
+  const buys = h.buys ?? 0;
+  const sells = h.sells ?? 0;
+  const first = h.firstTradeTs;
+  const last = h.lastTradeTs;
+  const span = first && last && day(first) !== day(last) ? `${day(first)} to ${day(last)}` : day(last ?? first);
+
+  if (buys && sells) {
+    return `Bought ${times(buys)} and sold ${times(sells)}, ${span}.`;
+  }
+  if (buys > 1) return `Bought ${times(buys)} and has never sold, ${span}.`;
+  if (buys === 1) return `One buy on ${day(first)}, never sold since.`;
+  return `Received without buying, ${span}.`;
+}
+
 // One wallet, in three columns: what the position is, what it cost and what it
 // made, and what they actually did to get there.
 //
@@ -117,8 +139,7 @@ function Breakdown({ h }) {
   const top = positions[0]?.usd ?? 0;
 
   const p = h.pnl;
-  const trades = h.trades ?? [];
-  const dcas = (h.buys ?? 0) - 1;
+  const days = h.tradeDays ?? [];
 
   return (
     <tr className="detail">
@@ -151,16 +172,13 @@ function Breakdown({ h }) {
                 </dd>
               </div>
               <div>
-                <dt>Bought</dt>
-                <dd>
-                  {h.buys === null ? "—" : `${h.buys}×`}
-                  {dcas > 0 && <span className="dsub"> {dcas} after the first</span>}
-                </dd>
+                <dt>Buys</dt>
+                <dd>{h.buys === null ? "—" : times(h.buys)}</dd>
               </div>
               <div>
-                <dt>Sold</dt>
+                <dt>Sells</dt>
                 <dd className={h.sells > 0 ? "down" : undefined}>
-                  {h.sells === null ? "—" : h.sells === 0 ? "never" : `${h.sells}×`}
+                  {h.sells === null ? "—" : h.sells === 0 ? "none" : times(h.sells)}
                 </dd>
               </div>
             </dl>
@@ -199,24 +217,25 @@ function Breakdown({ h }) {
           </div>
 
           <div className="dcol wide">
-            <div className="dhead">
-              Trades
-              {trades.length > 0 && <span className="dnote"> newest first</span>}
-            </div>
-            {trades.length ? (
-              <div className="trades">
-                {trades.map((t, i) => (
-                  <div className="trade" key={`${t.ts}-${i}`}>
-                    <span className={`tside ${t.amount > 0 ? "in" : "out"}`}>
-                      {t.amount > 0 ? "buy" : "sell"}
-                    </span>
-                    <span className="tday">{day(t.ts)}</span>
-                    <span className="tamt">{qty(t.amount)}</span>
-                    <span className="tusd">{t.usd === null ? "—" : money(t.usd)}</span>
-                    <span className="tmc">{t.mcap === null ? "—" : `${money(t.mcap)} mc`}</span>
-                  </div>
-                ))}
-              </div>
+            <div className="dhead">What they did</div>
+            {days.length ? (
+              <>
+                <p className="dlede">{story(h)}</p>
+                <div className="trades">
+                  {days.map((d) => (
+                    <div className="trade" key={d.day}>
+                      <span className="tday">{day(d.day)}</span>
+                      <span className="tin">
+                        {d.boughtUsd > 0 ? `bought ${money(d.boughtUsd)}` : ""}
+                      </span>
+                      <span className="tout">
+                        {d.soldUsd > 0 ? `sold ${money(d.soldUsd)}` : ""}
+                      </span>
+                      <span className="tmc">{d.mcap ? `${money(d.mcap)} mc` : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : (
               <p className="empty">Could not read this account&rsquo;s history.</p>
             )}
