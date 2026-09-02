@@ -46,37 +46,6 @@ function Addr({ owner, className = "addr" }) {
   );
 }
 
-export function NormalSample({ sample, total }) {
-  if (!sample?.length) {
-    return (
-      <p className="empty">
-        Every holder in the top 50 tripped at least one rule, so there is no
-        unremarkable group left to sample.
-      </p>
-    );
-  }
-
-  return (
-    <div className="sample">
-      {sample.map((h) => (
-        <div className="srow" key={h.owner}>
-          <Addr owner={h.owner} />
-          <span className="spct">{h.pct.toFixed(2)}%</span>
-          <span className="susd">{h.usdKnown ? money(h.usdTotal) : "—"}</span>
-          <span className="stx">
-            {h.txCount.toLocaleString()}
-            {h.txExact ? "" : "+"} txs
-          </span>
-        </div>
-      ))}
-      <p className="lede" style={{ marginTop: 14 }}>
-        {sample.length} drawn at random from {total} holders that tripped nothing.
-        Re-scan for a different draw.
-      </p>
-    </div>
-  );
-}
-
 // Rows are grouped by tier, smallest first, rather than by position size. The
 // ladder runs shrimp to ultra whale, then the timing labels, then the ones that
 // are actually accusations, so the table reads bottom-up by how much a holder

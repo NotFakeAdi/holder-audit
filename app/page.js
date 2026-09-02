@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULTS, normaliseParams } from "@/lib/classify";
 import Parameters from "@/components/Parameters";
 import { Verdict, SupplyBar, TokenFacts } from "@/components/Overview";
-import { HolderTable, NormalSample } from "@/components/Holders";
+import { HolderTable } from "@/components/Holders";
 
 const STORAGE_KEY = "holder-audit-params";
 
@@ -195,16 +195,6 @@ export default function Home() {
               from there — a dash means no indexed pool covers that entry.
             </p>
             <HolderTable holders={data.holders} />
-          </section>
-
-          <section className="section">
-            <h2>A random look at ordinary holders</h2>
-            <p className="lede">
-              Holders that tripped no rule at all, sampled at random. Whale tiers
-              are size, not suspicion, so they do not disqualify a wallet from
-              appearing here.
-            </p>
-            <NormalSample sample={data.normalSample} total={data.normalTotal} />
           </section>
 
           {data.excluded.length > 0 && (
