@@ -130,14 +130,19 @@ ultra_whale  >= $500k, or 2+ positions over $250k each
 is worth `minNotableUsd` — $50k by default — or more across everything it holds.
 That leaves three size groups worth reading: $50k–$100k, $100k–$500k, and
 $500k up, which folds what used to be a separate $1M tier into one group.
+Shrimp and fish sit below the floor and no longer appear on their own.
 
-Four kinds of wallet stay in at any size, because size is a proxy for "worth a
-look" and not the only reason to look. Fresh and dormant wallets stay, and so do
-the four flagged labels — `team`, `bundle`, `sniper`, `insider_linked` — since
-dropping a deployer-funded wallet for holding $12k would defeat the point of
-running the scan. `NOTABLE_REGARDLESS` in `lib/classify.js` is that list. A
-wallet whose portfolio could not be priced also stays, because a failed lookup
-says nothing about the holder.
+Fresh and dormant wallets stay in at any size, because timing is the one thing
+worth as much as money here: a wallet created days before it bought, or one that
+sat silent for months and woke up for this token, is worth a look at any
+balance. `NOTABLE_REGARDLESS` in `lib/classify.js` is that list, and it is short
+on purpose — the report is size-first, so a bundled or deployer-funded wallet
+appears only if it clears the floor too.
+
+A wallet whose portfolio could not be priced has an unknown net worth, so it
+cannot be shown to clear the floor and is left out. That hides a holder for a
+reason that says nothing about them, so the count is reported rather than
+swallowed: `stats.unpriced`, and the line above the table says how many.
 
 Everything scanned is still classified and still counted. The supply bar, the
 percentages and the label counts describe the full scanned set, because leaving

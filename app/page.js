@@ -178,11 +178,18 @@ export default function Home() {
             <p className="lede">
               {data.stats.notable} of the {data.stats.scanned} holders scanned,
               holding {data.stats.notablePct}% of circulating supply. A wallet
-              is here if it is worth{" "}
-              {data.params.minNotableUsd.toLocaleString()} dollars or more
-              across everything it holds, or if it is fresh, dormant, or carries
-              an insider flag at any size. Ranks are the holder's real position
-              in the token, so the gaps are the wallets that did not qualify.
+              is here if it is worth $
+              {data.params.minNotableUsd.toLocaleString()} or more across
+              everything it holds, or if it is fresh or dormant at any size.
+              Ranks are the holder's real position in the token, so the gaps are
+              the wallets that did not qualify.
+              {data.stats.unpriced > 0 && (
+                <>
+                  {" "}
+                  {data.stats.unpriced} more could not be priced at all and are
+                  not shown.
+                </>
+              )}{" "}
               Entry market cap is the market cap when that wallet first received
               the token, and the move since is how far the price has travelled
               from there — a dash means no indexed pool covers that entry.
