@@ -103,6 +103,24 @@ const signed = (usd) => `${usd >= 0 ? "+" : "−"}${money(Math.abs(usd))}`;
 // using it for a count made "Sold 23×" look like a 23-fold gain.
 const times = (n) => `${n} time${n === 1 ? "" : "s"}`;
 
+// Three bands, not a score out of a hundred. The inputs are heuristics tuned by
+// whoever set the parameters, and "68/100" off that is a precision the data
+// cannot support — it would be read as measurement rather than as opinion.
+// Average holding period, which GMGN reports in seconds and which is the
+// single clearest tell of what kind of trader this is: minutes means a bot or
+// a scalper, weeks means someone with a thesis.
+function holdFor(sec) {
+  if (sec >= 86400) return `${Math.round(sec / 86400)}d`;
+  if (sec >= 3600) return `${Math.round(sec / 3600)}h`;
+  return `${Math.max(1, Math.round(sec / 60))}m`;
+}
+
+const BAND = {
+  solid: "Worth weighing",
+  mixed: "Read with care",
+  thin: "Do not lean on it",
+};
+
 // One sentence saying what the day rows below add up to, because a list of
 // dates is data and this is the reading of it.
 function story(h) {
@@ -140,6 +158,9 @@ function Breakdown({ h }) {
 
   const p = h.pnl;
   const days = h.tradeDays ?? [];
+  const record = h.record;
+  const rating = h.rating;
+  const g = h.gmgn;
 
   return (
     <tr className="detail">
@@ -238,6 +259,138 @@ function Breakdown({ h }) {
               </>
             ) : (
               <p className="empty">Could not read this account&rsquo;s history.</p>
+            )}
+          </div>
+
+          <div className="dcol">
+            <div className="dhead">
+              Trader record
+              {/* Says which universe the numbers describe, every time. The
+                  block directly left of it is this token; this one is the
+                  wallet's whole book over the period, and confusing the two
+                  turns a good trader having a bad month into a red flag. */}
+              <span className="dnote">
+                {g ? ` across all tokens, last ${g.period}` : " this token only"}
+              </span>
+            </div>
+            {g ? (
+              <dl>
+                <div>
+                  <dt>Win rate</dt>
+                  <dd className={g.winRate === null ? undefined : g.winRate >= 40 ? "up" : "down"}>
+                    {g.winRate !== null
+                      ? `${Math.round(g.winRate)}%`
+                      : g.statsKnown
+                        ? "too few trades"
+                        : "not looked up"}
+                    {g.winRate !== null && <span className="dsub"> over {g.tokens} tokens</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Realised</dt>
+                  <dd className={g.realisedUsd === null ? undefined : g.realisedUsd >= 0 ? "up" : "down"}>
+                    {g.realisedUsd === null ? "—" : signed(g.realisedUsd)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Unrealised</dt>
+                  <dd className={g.unrealisedUsd === null ? undefined : g.unrealisedUsd >= 0 ? "up" : "down"}>
+                    {g.unrealisedUsd === null ? "—" : signed(g.unrealisedUsd)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Net</dt>
+                  <dd className={g.netUsd === null ? undefined : g.netUsd >= 0 ? "up" : "down"}>
+                    {g.netUsd === null ? "—" : signed(g.netUsd)}
+                    {g.costUsd > 0 && g.netUsd !== null && (
+                      <span className="dsub"> {moved((g.netUsd / g.costUsd) * 100)}</span>
+                    )}
+                  </dd>
+                </div>
+                {g.allTimeRealisedUsd !== null && (
+                  <div>
+                    <dt>All time</dt>
+                    <dd className={g.allTimeRealisedUsd >= 0 ? "up" : "down"}>
+                      {signed(g.allTimeRealisedUsd)}
+                      <span className="dsub"> realised</span>
+                    </dd>
+                  </div>
+                )}
+                {g.statsKnown && (
+                  <>
+                    <div>
+                      <dt>Outcomes</dt>
+                      <dd>
+                        {g.moon + g.good > 0 ? `${g.moon + g.good} over 2x` : "no 2x"}
+                        <span className="dsub"> {g.rugged} under −50%</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Avg hold</dt>
+                      <dd>{g.avgHoldSec ? holdFor(g.avgHoldSec) : "—"}</dd>
+                    </div>
+                  </>
+                )}
+                {g.tags?.length > 0 && (
+                  <div>
+                    <dt>Tagged</dt>
+                    <dd className="down">{g.tags.join(", ")}</dd>
+                  </div>
+                )}
+              </dl>
+            ) : record?.closes > 0 ? (
+              <dl>
+                <div>
+                  <dt>Closed trades</dt>
+                  <dd>{record.closes}</dd>
+                </div>
+                <div>
+                  <dt>Win rate</dt>
+                  <dd className={record.winRate >= 50 ? "up" : "down"}>
+                    {Math.round(record.winRate)}%
+                    <span className="dsub"> {record.wins} of {record.closes}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Realised</dt>
+                  <dd className={record.realisedUsd >= 0 ? "up" : "down"}>
+                    {signed(record.realisedUsd)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Last 30 days</dt>
+                  <dd className={!record.recent ? undefined : record.recent.realisedUsd >= 0 ? "up" : "down"}>
+                    {record.recent ? signed(record.recent.realisedUsd) : "nothing closed"}
+                    {record.recent && (
+                      <span className="dsub"> {Math.round(record.recent.winRate)}% of {record.recent.closes}</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="empty">
+                {h.sells === 0
+                  ? "Never sold here, so there is no closed trade to score."
+                  : "Not enough priced history to score their sells."}
+              </p>
+            )}
+          </div>
+
+          <div className="dcol">
+            <div className="dhead">How much to trust it</div>
+            {rating ? (
+              <>
+                <div className={`verdictchip v-${rating.band}`}>{BAND[rating.band]}</div>
+                <ul className="ratingwhy">
+                  {rating.notes.slice(0, 5).map((n, i) => (
+                    <li key={i} className={n.points >= 0 ? "up" : "down"}>
+                      <span className="rmark">{n.points >= 0 ? "+" : "−"}</span> {n.text}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="empty">Not enough about this wallet to judge.</p>
             )}
           </div>
 
