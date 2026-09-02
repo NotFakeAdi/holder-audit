@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { labelName } from "@/lib/classify";
+import { labelName, NOISE_TAGS } from "@/lib/classify";
 
 const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -60,6 +60,9 @@ const TIER_ORDER = [
   "dormant_7d",
   "dormant_10d",
   "exchange",
+  "smart_money",
+  "kol",
+  "bot",
   "insider_linked",
   "sniper",
   "bundle",
@@ -106,6 +109,12 @@ const times = (n) => `${n} time${n === 1 ? "" : "s"}`;
 // Three bands, not a score out of a hundred. The inputs are heuristics tuned by
 // whoever set the parameters, and "68/100" off that is a precision the data
 // cannot support — it would be read as measurement rather than as opinion.
+// GMGN returns which trading terminal a wallet uses in the same list as its
+// behavioural tags. "padre, axiom" next to a holding reads as a finding and is
+// not one, so the frontends are dropped and the underscores knocked out.
+const shownTags = (g) =>
+  (g.tags ?? []).filter((t) => !NOISE_TAGS.has(String(t).toLowerCase())).map((t) => t.replace(/_/g, " "));
+
 // Average holding period, which GMGN reports in seconds and which is the
 // single clearest tell of what kind of trader this is: minutes means a bot or
 // a scalper, weeks means someone with a thesis.
@@ -331,10 +340,28 @@ function Breakdown({ h }) {
                     </div>
                   </>
                 )}
-                {g.tags?.length > 0 && (
+                {shownTags(g).length > 0 && (
                   <div>
                     <dt>Tagged</dt>
-                    <dd className="down">{g.tags.join(", ")}</dd>
+                    <dd className="down">{shownTags(g).join(", ")}</dd>
+                  </div>
+                )}
+                {g.twitter && (
+                  <div>
+                    <dt>Account</dt>
+                    <dd>
+                      <a
+                        className="addr"
+                        href={`https://x.com/${g.twitter}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        @{g.twitter}
+                      </a>
+                      {g.followers > 0 && (
+                        <span className="dsub"> {g.followers.toLocaleString()} followers</span>
+                      )}
+                    </dd>
                   </div>
                 )}
               </dl>

@@ -547,6 +547,23 @@ td.spine {
   color: var(--dim);
 }
 
+/* Identity, not behaviour. Given its own hue so a KOL does not read as either
+   an accusation or an endorsement at a glance. */
+.tag-kol {
+  background: rgba(199, 154, 69, 0.24);
+  color: #dcb96b;
+}
+
+.tag-smart_money {
+  background: rgba(91, 123, 168, 0.3);
+  color: #a8c2e4;
+}
+
+.tag-bot {
+  background: rgba(192, 72, 58, 0.18);
+  color: #d99184;
+}
+
 .tag-normal,
 .tag-exchange {
   background: var(--raise);
