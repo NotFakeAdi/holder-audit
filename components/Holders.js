@@ -124,6 +124,16 @@ function holdFor(sec) {
   return `${Math.max(1, Math.round(sec / 60))}m`;
 }
 
+// Why the trader record is absent. Never a shrug, and never another number
+// wearing its heading.
+const MISSING = {
+  "no key": "No GMGN key set, so there is no cross-token record. Add GMGN_API_KEY to see win rate and profit across everything this wallet trades.",
+  "rate-limited": "GMGN rate-limited this scan. The record is cached for six hours once it lands, so a re-scan in a minute should fill this in.",
+  unreachable: "GMGN could not be reached for this scan.",
+  "no record": "GMGN has no record of this wallet.",
+  default: "No cross-token record for this wallet.",
+};
+
 const BAND = {
   solid: "Worth weighing",
   mixed: "Read with care",
@@ -154,7 +164,7 @@ function story(h) {
 // restated the label and the reason already sitting on the row two lines above.
 // The holdings list ran down to a dollar. Both are gone: what is left is the
 // part the row cannot say.
-function Breakdown({ h }) {
+function Breakdown({ h, status }) {
   // A holding worth less than a thousandth of the wallet is not a holding, it
   // is an airdrop. The old cutoff was a flat dollar, which on a $625k wallet
   // still left five rows of $1-to-$143 dust under the one position that
@@ -236,6 +246,15 @@ function Breakdown({ h }) {
                   </dd>
                 </div>
                 <div><dt>Still in</dt><dd>{money(p.holdingUsd)}</dd></div>
+                {record?.closes > 0 && (
+                  <div>
+                    <dt>Win rate here</dt>
+                    <dd className={record.winRate >= 50 ? "up" : "down"}>
+                      {Math.round(record.winRate)}%
+                      <span className="dsub"> {record.wins} of {record.closes} sells</span>
+                    </dd>
+                  </div>
+                )}
               </dl>
             ) : (
               <p className="empty">
@@ -272,15 +291,16 @@ function Breakdown({ h }) {
           </div>
 
           <div className="dcol">
+            {/* Always the wallet's whole book over the period, never the token
+                being scanned. It used to fall back to the this-token record
+                under this same heading when GMGN had nothing, which is the one
+                thing this block must not do: a reader who came for "how does
+                this trader do generally" got "how have they done here" with no
+                way to tell the difference. The this-token numbers live in the
+                Profit and loss block, and a missing record now says so. */}
             <div className="dhead">
               Trader record
-              {/* Says which universe the numbers describe, every time. The
-                  block directly left of it is this token; this one is the
-                  wallet's whole book over the period, and confusing the two
-                  turns a good trader having a bad month into a red flag. */}
-              <span className="dnote">
-                {g ? ` across all tokens, last ${g.period}` : " this token only"}
-              </span>
+              <span className="dnote"> across all tokens, last 30d</span>
             </div>
             {g ? (
               <dl>
@@ -365,41 +385,8 @@ function Breakdown({ h }) {
                   </div>
                 )}
               </dl>
-            ) : record?.closes > 0 ? (
-              <dl>
-                <div>
-                  <dt>Closed trades</dt>
-                  <dd>{record.closes}</dd>
-                </div>
-                <div>
-                  <dt>Win rate</dt>
-                  <dd className={record.winRate >= 50 ? "up" : "down"}>
-                    {Math.round(record.winRate)}%
-                    <span className="dsub"> {record.wins} of {record.closes}</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Realised</dt>
-                  <dd className={record.realisedUsd >= 0 ? "up" : "down"}>
-                    {signed(record.realisedUsd)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Last 30 days</dt>
-                  <dd className={!record.recent ? undefined : record.recent.realisedUsd >= 0 ? "up" : "down"}>
-                    {record.recent ? signed(record.recent.realisedUsd) : "nothing closed"}
-                    {record.recent && (
-                      <span className="dsub"> {Math.round(record.recent.winRate)}% of {record.recent.closes}</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
             ) : (
-              <p className="empty">
-                {h.sells === 0
-                  ? "Never sold here, so there is no closed trade to score."
-                  : "Not enough priced history to score their sells."}
-              </p>
+              <p className="empty">{MISSING[status] ?? MISSING.default}</p>
             )}
           </div>
 
@@ -523,7 +510,7 @@ function ColumnHead() {
   );
 }
 
-export function HolderTable({ holders }) {
+export function HolderTable({ holders, status }) {
   const [filter, setFilter] = useState(null);
 
   // The table is the notable wallets, not the top fifty. Everything scanned is
@@ -621,7 +608,7 @@ export function HolderTable({ holders }) {
                 <td className="num">{h.nativeSol < 0.01 ? "0" : h.nativeSol.toFixed(2)}</td>
                 <td className="why">{h.reasons.map((r) => r.text).join(" · ")}</td>
               </tr>
-              <Breakdown h={h} />
+              <Breakdown h={h} status={status} />
               </Fragment>
             ))}
           </tbody>
