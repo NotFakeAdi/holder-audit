@@ -30,7 +30,7 @@ export function Verdict({ data }) {
   } else if (f > 0) {
     line = <>Only <b>{f}%</b> of circulating supply sits in flagged wallets.</>;
   } else {
-    line = <>No wallets in the top {data.holders.length} matched your flags.</>;
+    line = <>No wallets among the {data.stats.scanned} scanned matched your flags.</>;
   }
 
   return <p className={`verdict ${tone}`}>{line}</p>;
