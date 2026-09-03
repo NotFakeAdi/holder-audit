@@ -89,6 +89,14 @@ const TIER = {
 // every card. Hidden means filtered out, not merely unmapped.
 const HIDDEN = new Set(["new_holder", "normal"]);
 
+// Idle time is only reported for the wallets it says something about. Every
+// wallet has some gap before it buys — an hour, a day — and on an ordinary
+// holder that is just the last time they did anything, not a finding. On a
+// wallet that sat still for three months and woke up for this token, it is the
+// whole reason the wallet is in the list.
+const TIMING = new Set(["fresh", "dormant_7d", "dormant_10d"]);
+const timingMatters = (h) => h.labels.some((l) => TIMING.has(l));
+
 const badges = (labels) =>
   labels
     .filter((l) => !HIDDEN.has(l))
@@ -208,11 +216,13 @@ export function wallet(h, index, total) {
   // every holder, not only the ones over the dormancy threshold: the number is
   // the finding, and the label is just where the number crossed a line someone
   // chose.
-  if (h.dormantGapSec > 0) {
-    L.push(`<b>Idle</b> ${idleFor(h.dormantGapSec)} before buying`);
-    if (h.lastActiveBeforeTs) L.push(`Last active before that: ${stamp(h.lastActiveBeforeTs)}`);
-  } else if (h.firstEverAction) {
-    L.push("<b>Idle</b> this token was the first thing the wallet ever did");
+  if (timingMatters(h)) {
+    if (h.dormantGapSec > 0) {
+      L.push(`<b>Idle</b> ${idleFor(h.dormantGapSec)} before buying`);
+      if (h.lastActiveBeforeTs) L.push(`Last active before that: ${stamp(h.lastActiveBeforeTs)}`);
+    } else if (h.firstEverAction) {
+      L.push("<b>Idle</b> this token was the first thing the wallet ever did");
+    }
   }
 
   // Floating profit on this token, at the price this scan ran at. Separate from
@@ -337,8 +347,10 @@ function condensed(h) {
   }
   // Only when it is long enough to be a signal. Every wallet has some gap, and
   // "idle 3 minutes" in a condensed list is noise.
-  if (h.dormantGapSec >= 86400) L.push(`idle ${idleFor(h.dormantGapSec)} first`);
-  else if (h.firstEverAction) L.push("first thing this wallet ever did");
+  if (timingMatters(h)) {
+    if (h.dormantGapSec >= 86400) L.push(`idle ${idleFor(h.dormantGapSec)} first`);
+    else if (h.firstEverAction) L.push("first thing this wallet ever did");
+  }
 
   if (h.pnl) {
     const m = h.pnl.floatingPct === null ? "" : ` (${moved(h.pnl.floatingPct)})`;

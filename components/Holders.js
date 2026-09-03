@@ -447,11 +447,15 @@ function Breakdown({ h, status }) {
               {h.usdKnown ? money(h.usdTotal) : "unpriced"} total
               {h.usdKnown && h.stableUsd > 0 && ` · ${money(h.stableUsd)} in stables`}
               {h.firstTxTs ? ` · wallet first seen ${stamp(h.firstTxTs).slice(0, 10)}` : ""}
-              {h.dormantGapSec > 0
-                ? ` · idle ${idleFor(h.dormantGapSec)} before buying`
-                : h.firstEverAction
-                  ? " · this token was the wallet's first ever action"
-                  : ""}
+              {/* Only where timing is the point. Every wallet has a gap before
+                  it buys; on an ordinary holder that is not a finding. */}
+              {!h.labels.some((l) => ["fresh", "dormant_7d", "dormant_10d"].includes(l))
+                ? ""
+                : h.dormantGapSec > 0
+                  ? ` · idle ${idleFor(h.dormantGapSec)} before buying, last active ${stamp(h.lastActiveBeforeTs).slice(0, 10)}`
+                  : h.firstEverAction
+                    ? " · this token was the wallet's first ever action"
+                    : ""}
             </p>
           </div>
         </div>
