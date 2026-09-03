@@ -48,6 +48,19 @@ const day = (ts) => {
   return `${m[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
 
+// How long a wallet sat still. Reads down to minutes, because "idle 40 minutes
+// before buying" and "idle 40 days before buying" are opposite findings and
+// rounding the first to zero days hides it.
+function idleFor(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const d = Math.floor(s / 86400);
+  if (d >= 1) return `${d} day${d === 1 ? "" : "s"}`;
+  const h = Math.floor(s / 3600);
+  if (h >= 1) return `${h} hour${h === 1 ? "" : "s"}`;
+  const m = Math.floor(s / 60);
+  return `${Math.max(1, m)} minute${m === 1 ? "" : "s"}`;
+}
+
 const ago = (ts) => {
   const s = Math.max(0, Date.now() / 1000 - ts);
   if (s >= 86400) return `${Math.floor(s / 86400)}d`;
@@ -63,12 +76,36 @@ const row = (label, value) => `${label.padEnd(12)}${value}`;
 const TIER = {
   whale: "WHALE", rich: "RICH", exchange: "EXCHANGE", kol: "KOL",
   smart_money: "SMART MONEY", bot: "BOT", fresh: "FRESH",
-  dormant_7d: "DORMANT", dormant_10d: "DORMANT", new_holder: "JUST ARRIVED",
+  dormant_7d: "DORMANT", dormant_10d: "DORMANT",
+  // new_holder is computed and stored but not shown. Every holder of a token
+  // minted this morning arrived recently, so the badge was on almost every card
+  // and told you nothing. Add it back here when it earns its place.
   team: "TEAM", bundle: "BUNDLE", sniper: "SNIPER", insider_linked: "INSIDER",
   shrimp: "SHRIMP", fish: "FISH", normal: "—",
 };
 
+// Labels the bot does not badge. Removing one from TIER was not enough: the
+// lookup falls back to the raw key, so new_holder came back as "NEW_HOLDER" on
+// every card. Hidden means filtered out, not merely unmapped.
+const HIDDEN = new Set(["new_holder", "normal"]);
+
+const badges = (labels) =>
+  labels
+    .filter((l) => !HIDDEN.has(l))
+    .map((l) => TIER[l] ?? l.replace(/_/g, " ").toUpperCase())
+    .filter((v, i, a) => a.indexOf(v) === i);
+
 const BAND = { solid: "✅ Worth weighing", mixed: "🟡 Read with care", thin: "🔴 Do not lean on it" };
+
+// Date and time of a chain event, in UTC. Everything else on a card is a chain
+// timestamp, and a local-time reading invites comparison against block
+// explorers that are all showing UTC.
+function stamp(ts) {
+  const d = new Date(ts * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${m[d.getUTCMonth()]} ${d.getUTCDate()} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+}
 
 /* ---------------- the scan summary ---------------- */
 
@@ -142,7 +179,7 @@ export function summary(data) {
 
 export function wallet(h, index, total) {
   const L = [];
-  const tiers = h.labels.map((l) => TIER[l] ?? l.toUpperCase()).filter((v, i, a) => a.indexOf(v) === i);
+  const tiers = badges(h.labels);
 
   // The full address, alone, in a code span. Telegram makes those tap-to-copy,
   // and a truncated one copies as "FZ8p…eBeZ" — which looks fine and is useless
@@ -165,6 +202,29 @@ export function wallet(h, index, total) {
     const bought = h.buys === 1 ? "Bought once" : `Bought ${h.buys} times`;
     const sold = h.sells === 0 ? "never sold" : `sold ${h.sells} times`;
     L.push(`${bought}, ${sold}`);
+  }
+
+  // How long the wallet had been quiet before it touched this token. Shown for
+  // every holder, not only the ones over the dormancy threshold: the number is
+  // the finding, and the label is just where the number crossed a line someone
+  // chose.
+  if (h.dormantGapSec > 0) {
+    L.push(`<b>Idle</b> ${idleFor(h.dormantGapSec)} before buying`);
+    if (h.lastActiveBeforeTs) L.push(`Last active before that: ${stamp(h.lastActiveBeforeTs)}`);
+  } else if (h.firstEverAction) {
+    L.push("<b>Idle</b> this token was the first thing the wallet ever did");
+  }
+
+  // Floating profit on this token, at the price this scan ran at. Separate from
+  // the trader record below, which is every other token they hold — this one is
+  // the position in front of you.
+  const p = h.pnl;
+  if (p) {
+    L.push("");
+    const move = p.floatingPct === null ? "" : ` (${moved(p.floatingPct)})`;
+    L.push(`<b>Floating</b> ${signed(p.floatingUsd)}${move} on this token`);
+    L.push(`Paid ${money(p.openCostUsd)} for what it still holds`);
+    if (p.hasSold) L.push(`Already banked ${money(p.realisedUsd)}`);
   }
 
   const g = h.gmgn;
@@ -235,7 +295,11 @@ function hold(sec) {
 /* ---------------- progress ---------------- */
 
 export function progress(mint, stage, done, total) {
-  const L = [`<code>${esc(short(mint))}</code>`, ""];
+  // Full address, not a truncated one. This message is on screen for the two or
+  // three minutes a scan takes — longer than anything else the bot sends — so
+  // it is the most likely thing anyone tries to copy the address out of, and
+  // "5jNB…pump" copies as exactly that.
+  const L = [`<code>${esc(mint)}</code>`, ""];
   L.push(`⏳ ${esc(stage)}`);
   if (total) {
     const filled = Math.round((done / total) * 16);
@@ -257,7 +321,7 @@ const CHUNK = 3400;
 
 function condensed(h) {
   const L = [];
-  const tiers = h.labels.map((l) => TIER[l] ?? l.toUpperCase()).filter((v, i, a) => a.indexOf(v) === i);
+  const tiers = badges(h.labels);
   L.push(`<b>#${h.rank}</b>  ${esc(tiers.join(" · "))}`);
   L.push(`<code>${esc(h.owner)}</code>`);
 
@@ -270,6 +334,15 @@ function condensed(h) {
 
   if (h.buys !== null) {
     L.push(`${h.buys} buy${h.buys === 1 ? "" : "s"}, ${h.sells === 0 ? "never sold" : `${h.sells} sells`}`);
+  }
+  // Only when it is long enough to be a signal. Every wallet has some gap, and
+  // "idle 3 minutes" in a condensed list is noise.
+  if (h.dormantGapSec >= 86400) L.push(`idle ${idleFor(h.dormantGapSec)} first`);
+  else if (h.firstEverAction) L.push("first thing this wallet ever did");
+
+  if (h.pnl) {
+    const m = h.pnl.floatingPct === null ? "" : ` (${moved(h.pnl.floatingPct)})`;
+    L.push(`floating ${signed(h.pnl.floatingUsd)}${m}`);
   }
 
   const g = h.gmgn;

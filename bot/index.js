@@ -15,6 +15,7 @@ import { runScan } from "../lib/scan.js";
 import { normaliseParams } from "../lib/classify.js";
 import * as access from "./access.js";
 import * as render from "./render.js";
+import { panel, menuKeyboard } from "./menu.js";
 import { enqueue, isBusyFor, depth } from "./queue.js";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -24,8 +25,14 @@ if (!TOKEN) {
 }
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const DAILY_SCANS = Number(process.env.BOT_DAILY_SCANS ?? 40);
+// The cap any newly unlocked chat gets. A chat that should not have one is
+// raised with /limit, rather than everyone starting unlimited and being trimmed
+// back after they have already spent the quota.
+const DAILY_SCANS = Number(process.env.BOT_DAILY_SCANS ?? 30);
 const TOP_N = Number(process.env.BOT_TOP_N ?? 50);
+// Quoted in the "what it tracks" panel, read from the classifier so the copy and
+// the actual floor can never drift apart.
+const MIN_NOTABLE = normaliseParams({}).minNotableUsd;
 const OWNER = (process.env.BOT_OWNER_HANDLE ?? "breezesk").replace(/^@/, "");
 
 const bot = new Bot(TOKEN);
@@ -78,7 +85,7 @@ function statusCard(chat, allowed) {
     `carrying an insider flag at any size. For each one: the market cap they entered at, ` +
     `every buy and sell since, their win rate and profit across every token they trade, ` +
     `and a read on how much to trust the position.\n\n` +
-    `<i>A scan takes one to three minutes. ${DAILY_SCANS} a day.</i>`
+    `<i>A scan takes one to three minutes.</i>`
   );
 }
 
@@ -94,9 +101,54 @@ bot.on("my_chat_member", async (ctx) => {
   await ctx.reply(statusCard(ctx.chat, access.isAllowed(ctx.chat.id)), cardOpts);
 });
 
-bot.command(["start", "help"], (ctx) =>
-  ctx.reply(statusCard(ctx.chat, access.isAllowed(ctx.chat.id)), cardOpts)
-);
+bot.command(["start", "help"], (ctx) => {
+  const allowed = access.isAllowed(ctx.chat.id);
+  const card = statusCard(ctx.chat, allowed);
+  return ctx.reply(allowed ? `${card}\n\n${quotaLine(ctx.chat.id)}` : card, cardOpts);
+});
+
+bot.command("quota", (ctx) => {
+  if (!access.isAllowed(ctx.chat.id)) return ctx.reply(statusCard(ctx.chat, false), cardOpts);
+  return ctx.reply(quotaLine(ctx.chat.id), cardOpts);
+});
+
+// Reads the counter without spending one. Both /quota and the footer under a
+// finished scan need this, and neither should have to burn a scan to find out
+// how many are left.
+function quotaLine(chatId) {
+  const q = access.quota(chatId, DAILY_SCANS);
+  if (q.unlimited) return `<b>Scans:</b> unlimited in this chat · ${q.used} used today`;
+  const hours = Math.max(1, Math.round(q.resetIn / 3600000));
+  return `<b>Scans:</b> ${q.left} of ${q.limit} left today · resets in ~${hours}h`;
+}
+
+/* ---------------- the menu ---------------- */
+
+// Everything the panels need to render, gathered once. They are copy, not
+// handlers, so they get facts rather than a context object.
+const menuCtx = (ctx) => ({
+  chat: ctx.chat,
+  allowed: access.isAllowed(ctx.chat.id),
+  isAdmin: access.isAdmin(ctx.from?.id),
+  owner: OWNER,
+  quota: quotaLine(ctx.chat.id),
+  minNotable: MIN_NOTABLE,
+});
+
+const sendPanel = (ctx, which) =>
+  ctx.reply(panel(which, menuCtx(ctx)), { ...cardOpts, reply_markup: menuKeyboard(which) });
+
+bot.command("home", (ctx) => sendPanel(ctx, "home"));
+bot.command("info", (ctx) => sendPanel(ctx, "commands"));
+
+bot.callbackQuery(/^h:(\w+)$/, async (ctx) => {
+  const which = ctx.match[1];
+  await ctx.answerCallbackQuery();
+  await ctx.editMessageText(panel(which, menuCtx(ctx)), {
+    ...cardOpts,
+    reply_markup: menuKeyboard(which),
+  });
+});
 
 bot.command("redeem", async (ctx) => {
   const code = (ctx.match ?? "").trim();
@@ -172,12 +224,31 @@ bot.command("chats", async (ctx) => {
   if (!chats.length && !codes.length) return ctx.reply("Nothing unlocked yet. Mint a code with /newcode.");
 
   const lines = chats.map(
-    (c) => `<code>${c.id}</code> ${render.esc(c.title)} · ${c.type} · ${c.scans} today`
+    (c) => {
+      const q = access.quota(c.id, DAILY_SCANS);
+      const cap = q.unlimited ? "unlimited" : `${q.used}/${q.limit}`;
+      return `<code>${c.id}</code> ${render.esc(c.title)} · ${c.type} · ${cap} today`;
+    }
   );
   if (codes.length) {
     lines.push("", `<b>Unused codes:</b> ${codes.map((c) => `<code>${c.code}</code>`).join(" ")}`);
   }
   await ctx.reply(lines.join("\n"), { parse_mode: "HTML" });
+});
+
+bot.command("limit", async (ctx) => {
+  if (!access.isAdmin(ctx.from?.id)) return;
+  const [id, nRaw] = (ctx.match ?? "").trim().split(/\s+/);
+  if (!id || nRaw === undefined) {
+    return ctx.reply(
+      "<code>/limit &lt;chatId&gt; &lt;scans per day&gt;</code>\n\n0 means unlimited. Chat ids come from /chats.",
+      { parse_mode: "HTML" }
+    );
+  }
+  const n = Number(nRaw);
+  if (!Number.isFinite(n) || n < 0) return ctx.reply("Give a number, 0 or higher.");
+  if (!access.setLimit(id, n)) return ctx.reply(`No unlocked chat with id ${id}.`);
+  await ctx.reply(n === 0 ? `Chat ${id} is now unlimited.` : `Chat ${id} is capped at ${n} scans a day.`);
 });
 
 bot.command("revoke", async (ctx) => {
@@ -189,7 +260,9 @@ bot.command("revoke", async (ctx) => {
 /* ---------------- the scan itself ---------------- */
 
 async function startScan(ctx, mint) {
-  if (!access.isAllowed(ctx.chat.id) && !access.isAdmin(ctx.from?.id)) {
+  // The admin is not exempt. Every chat is unlocked by a code, including the
+  // owner's own DMs.
+  if (!access.isAllowed(ctx.chat.id)) {
     return ctx.reply(statusCard(ctx.chat, false), cardOpts);
   }
   if (!BASE58.test(mint)) return ctx.reply("That does not look like a Solana mint address.");
@@ -198,7 +271,7 @@ async function startScan(ctx, mint) {
   const spend = access.spendScan(ctx.chat.id, DAILY_SCANS);
   if (!spend.ok) {
     const hours = Math.ceil(spend.resetIn / 3600000);
-    return ctx.reply(`Daily limit reached (${DAILY_SCANS} scans). Resets in about ${hours}h.`);
+    return ctx.reply(`Daily limit reached (${spend.limit} scans). Resets in about ${hours}h.`);
   }
 
   const msg = await ctx.reply(render.progress(mint, "Starting", 0, 0), { parse_mode: "HTML" });
@@ -229,23 +302,18 @@ async function startScan(ctx, mint) {
     );
 
     const id = keep(result);
-    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, render.summary(result), cardOpts);
 
-    // Then the whole thing. A scan costs three minutes; it should leave the
-    // answer in the chat rather than a menu somebody has to tap through, and in
-    // a group it means people who were not watching can scroll back to it. The
-    // buttons stay, on the last message, for reading one wallet properly.
-    const pages = render.fullList(result);
-    for (let i = 0; i < pages.length; i++) {
-      const last = i === pages.length - 1;
-      await ctx.reply(pages[i], {
-        ...cardOpts,
-        ...(last ? { reply_markup: tierKeyboard(result, id) } : {}),
-      });
-      // Telegram throttles bursts into a single chat; a pause keeps a long list
-      // from arriving out of order or being dropped outright.
-      if (!last) await new Promise((r) => setTimeout(r, 400));
-    }
+    // Summary plus buttons, not a dump.
+    //
+    // Posting every wallet was tried and was worse: fifty of them ran to five
+    // messages and left you scrolling ten screens to get back to the top, with
+    // no way to jump to the whales. The buttons were the thing that made it
+    // navigable. The full list is still one tap away for when you want it.
+    await ctx.api.editMessageText(ctx.chat.id, msg.message_id, render.summary(result), {
+      ...cardOpts,
+      reply_markup: tierKeyboard(result, id),
+    });
+    await ctx.reply(quotaLine(ctx.chat.id), cardOpts);
   } catch (err) {
     await ctx.api
       .editMessageText(ctx.chat.id, msg.message_id, `❌ ${render.esc(err.message ?? "Scan failed.")}`, {
@@ -257,17 +325,23 @@ async function startScan(ctx, mint) {
 
 /* ---------------- navigation ---------------- */
 
-// Tiers in the order the web table groups them, so the buttons and the report
-// agree about what matters most.
-const ORDER = ["kol", "smart_money", "team", "bundle", "sniper", "insider_linked",
-  "whale", "rich", "exchange", "bot", "fresh", "dormant_10d", "dormant_7d", "new_holder"];
+// The five groups worth a counter, and nothing else.
+//
+// The classifier still produces every other label and the wallet cards still
+// show them — this is only about which buttons exist. A row of fourteen tier
+// buttons was most of the message and made the five that get used hard to hit.
+//
+// Dormant is one button rather than two: the seven and ten day tiers are a
+// distinction for tuning, not for someone deciding what to look at.
+const GROUPS = [
+  { key: "whale", name: "Whales", labels: ["whale"] },
+  { key: "rich", name: "Rich", labels: ["rich"] },
+  { key: "exchange", name: "Exchange", labels: ["exchange"] },
+  { key: "fresh", name: "Fresh", labels: ["fresh"] },
+  { key: "dormant", name: "Dormant", labels: ["dormant_7d", "dormant_10d"] },
+];
 
-const NAME = {
-  kol: "KOL", smart_money: "Smart money", whale: "Whales", rich: "Rich",
-  exchange: "Exchange", bot: "Bots", fresh: "Fresh", dormant_7d: "Dormant 7d",
-  dormant_10d: "Dormant 10d", new_holder: "Just arrived", team: "Team",
-  bundle: "Bundled", sniper: "Snipers", insider_linked: "Insider",
-};
+const groupFor = (key) => GROUPS.find((g) => g.key === key);
 
 const notable = (result) => result.holders.filter((h) => h.notable);
 
@@ -278,14 +352,16 @@ function tierKeyboard(result, id) {
   for (const h of shown) for (const l of h.labels) counts.set(l, (counts.get(l) ?? 0) + 1);
 
   let col = 0;
-  for (const tier of ORDER) {
-    const n = counts.get(tier);
+  for (const g of GROUPS) {
+    const n = g.labels.reduce((sum, l) => sum + (counts.get(l) ?? 0), 0);
     if (!n) continue;
-    kb.text(`${NAME[tier] ?? tier} ${n}`, `t:${id}:${tier}:0`);
+    kb.text(`${g.name} ${n}`, `t:${id}:${g.key}:0`);
     if (++col % 2 === 0) kb.row();
   }
   if (col % 2) kb.row();
-  kb.text(`All ${shown.length} wallets`, `t:${id}:all:0`);
+  kb.text(`Page through all ${shown.length}`, `t:${id}:all:0`);
+  kb.row();
+  kb.text("📋 List them all at once", `L:${id}`);
   return kb;
 }
 
@@ -303,6 +379,22 @@ function walletKeyboard(id, tier, i, total) {
 
 bot.callbackQuery("noop", (ctx) => ctx.answerCallbackQuery());
 
+// The wall of text, on request. Answers "just show me everything" without
+// making it the default for a scan that finds fifty wallets.
+bot.callbackQuery(/^L:(\w+)$/, async (ctx) => {
+  const entry = scans.get(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  if (!entry) return ctx.editMessageText("That scan has expired. Run it again.");
+
+  const pages = render.fullList(entry.result);
+  for (let i = 0; i < pages.length; i++) {
+    await ctx.reply(pages[i], cardOpts);
+    // Telegram throttles bursts into one chat; a pause keeps a long list from
+    // arriving out of order or being dropped.
+    if (i < pages.length - 1) await new Promise((r) => setTimeout(r, 400));
+  }
+});
+
 bot.callbackQuery(/^s:(\w+)$/, async (ctx) => {
   const entry = scans.get(ctx.match[1]);
   await ctx.answerCallbackQuery();
@@ -319,9 +411,11 @@ bot.callbackQuery(/^t:(\w+):([a-z_]+):(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!entry) return ctx.editMessageText("That scan has expired. Run it again.");
 
-  const list = tier === "all"
-    ? notable(entry.result)
-    : notable(entry.result).filter((h) => h.labels.includes(tier));
+  const g = groupFor(tier);
+  const list =
+    tier === "all"
+      ? notable(entry.result)
+      : notable(entry.result).filter((h) => g && h.labels.some((l) => g.labels.includes(l)));
   if (!list.length) return;
 
   const i = Math.min(Number(idxRaw), list.length - 1);
@@ -343,6 +437,11 @@ bot.catch((err) => {
 await bot.api.setMyCommands([
   { command: "scan", description: "Audit a Solana token by mint address" },
   { command: "help", description: "What this bot does" },
+  { command: "home", description: "Menu: what this bot does" },
+  { command: "info", description: "Every command" },
+  { command: "home", description: "Menu — what this bot does" },
+  { command: "info", description: "Every command" },
+  { command: "quota", description: "How many scans are left today" },
   { command: "redeem", description: "Redeem an access code" },
 ]);
 

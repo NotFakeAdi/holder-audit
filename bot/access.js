@@ -40,8 +40,11 @@ let db = load();
 
 export const isAdmin = (userId) => String(userId) === String(process.env.TELEGRAM_ADMIN_ID);
 
+// No bypass for the admin. Owning the bot is not the same as having unlocked a
+// chat, and the owner exercising the redeem path is the only way that path gets
+// tested before ten other people rely on it.
 export function isAllowed(chatId) {
-  return isAdmin(chatId) || Boolean(db.chats[String(chatId)]);
+  return Boolean(db.chats[String(chatId)]);
 }
 
 // Unambiguous by construction: no vowels, so nothing spells a word, and no 0/O
@@ -65,6 +68,11 @@ export function mintCode({ note = "", uses = 1 } = {}) {
 // up" and "that code was never real" should not read the same to someone who
 // was handed a code that a friend already redeemed.
 export function redeem(code, chat) {
+  // Re-read first. Codes can be minted by a script or by a second process, and
+  // an in-memory copy from process start would reject a code that is sitting in
+  // the file — the file is the source of truth, and one read per redemption
+  // costs nothing.
+  db = load();
   const key = String(code).trim().toUpperCase();
   const entry = db.codes[key];
   if (!entry) return { ok: false, reason: "unknown" };
@@ -105,22 +113,63 @@ export const listCodes = () =>
 // here rather than discovered later.
 const DAY = 86400000;
 
-export function spendScan(chatId, limit) {
+// A per-chat override on the daily cap. Null means "use the default"; zero
+// means unlimited, which is how the chat this bot was built for is set — it
+// pays for the Helius quota, so it does not queue behind a limit designed to
+// stop a borrowed group draining it.
+export function setLimit(chatId, limit) {
+  const id = String(chatId);
+  if (!db.chats[id]) return false;
+  db.chats[id].limit = limit === null ? null : Math.max(0, Number(limit) || 0);
+  save(db);
+  return true;
+}
+
+export const limitFor = (chatId, fallback) => {
+  const own = db.chats[String(chatId)]?.limit;
+  return own === undefined || own === null ? fallback : own;
+};
+
+// What is left today, without spending anything. The scan footer and /quota
+// both need to answer this, and neither should consume a scan to find out.
+export function quota(chatId, fallback) {
+  const id = String(chatId);
+  const limit = limitFor(id, fallback);
+  const u = db.usage[id];
+  const fresh = !u || Date.now() - u.since > DAY;
+  const used = fresh ? 0 : u.count;
+  return {
+    limit,
+    used,
+    unlimited: limit === 0,
+    left: limit === 0 ? Infinity : Math.max(0, limit - used),
+    resetIn: fresh ? DAY : DAY - (Date.now() - u.since),
+  };
+}
+
+export function spendScan(chatId, fallback) {
   const id = String(chatId);
   const now = Date.now();
+  const limit = limitFor(id, fallback);
   const u = db.usage[id] ?? { count: 0, since: now, total: 0 };
   if (now - u.since > DAY) {
     u.count = 0;
     u.since = now;
   }
-  if (!isAdmin(chatId) && u.count >= limit) {
-    return { ok: false, resetIn: DAY - (now - u.since) };
+  if (limit !== 0 && u.count >= limit) {
+    return { ok: false, resetIn: DAY - (now - u.since), limit };
   }
   u.count += 1;
   u.total = (u.total ?? 0) + 1;
   db.usage[id] = u;
   save(db);
-  return { ok: true, used: u.count, limit };
+  return {
+    ok: true,
+    used: u.count,
+    limit,
+    unlimited: limit === 0,
+    left: limit === 0 ? Infinity : Math.max(0, limit - u.count),
+  };
 }
 
 export function reload() {

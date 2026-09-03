@@ -24,6 +24,18 @@ const stamp = (ts) => {
   )}:${p(d.getUTCMinutes())} UTC`;
 };
 
+// How long a wallet sat still before it bought. Reads down to minutes: the old
+// version floored to whole days, so anything under twenty-four hours rendered
+// as nothing at all.
+function idleFor(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const d = Math.floor(s / 86400);
+  if (d >= 1) return `${d} day${d === 1 ? "" : "s"}`;
+  const h = Math.floor(s / 3600);
+  if (h >= 1) return `${h} hour${h === 1 ? "" : "s"}`;
+  return `${Math.max(1, Math.floor(s / 60))} min`;
+}
+
 // Past 10x a percentage stops being readable: +48,000% is a number nobody
 // parses at a glance, and 481x is.
 function moved(pct) {
@@ -435,8 +447,11 @@ function Breakdown({ h, status }) {
               {h.usdKnown ? money(h.usdTotal) : "unpriced"} total
               {h.usdKnown && h.stableUsd > 0 && ` · ${money(h.stableUsd)} in stables`}
               {h.firstTxTs ? ` · wallet first seen ${stamp(h.firstTxTs).slice(0, 10)}` : ""}
-              {h.dormantGapDays > 0 &&
-                ` · silent ${h.dormantGapDays} day${h.dormantGapDays === 1 ? "" : "s"} before buying`}
+              {h.dormantGapSec > 0
+                ? ` · idle ${idleFor(h.dormantGapSec)} before buying`
+                : h.firstEverAction
+                  ? " · this token was the wallet's first ever action"
+                  : ""}
             </p>
           </div>
         </div>
