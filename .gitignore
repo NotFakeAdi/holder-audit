@@ -7,3 +7,6 @@ node_modules/
 
 # Vercel CLI link, ties the folder to one project and account.
 .vercel/
+
+# Bot runtime state: which chats are unlocked, unused codes, scan counts.
+bot-data/
